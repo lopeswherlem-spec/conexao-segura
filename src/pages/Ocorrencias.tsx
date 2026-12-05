@@ -1,3 +1,5 @@
+import { useNavigate } from 'react-router-dom'
+import { needsInvestigation } from '../lib/investigation'
 import { useState } from 'react'
 import { useApp, useCollection, useUnitFilter } from '../lib/app'
 import { store, uid } from '../lib/store'
@@ -41,6 +43,8 @@ export default function Ocorrencias({ mode }: { mode: Mode }) {
   const all = byUnit(useCollection('occurrences').items).filter((o) => cfg.types.includes(o.type))
   const list = all.sort((a, b) => b.date.localeCompare(a.date))
   const employees = useCollection('employees').items
+  const invs = useCollection('investigations').items
+  const nav = useNavigate()
   const [edit, setEdit] = useState<Occurrence | null>(null)
   const [type, setType] = useState<OccurrenceType | ''>('')
   const [who, setWho] = useState<InvolvedKind | ''>('')
@@ -96,7 +100,7 @@ export default function Ocorrencias({ mode }: { mode: Mode }) {
           <Empty>Nada registrado.</Empty>
         ) : (
           <table className="table">
-            <thead><tr><th>Data</th><th>Tipo</th><th>Unidade</th><th>Descrição</th><th>Envolvidos</th><th>Ação</th></tr></thead>
+            <thead><tr><th>Data</th><th>Tipo</th><th>Unidade</th><th>Descrição</th><th>Envolvidos</th><th>Ação</th><th>Investigação</th></tr></thead>
             <tbody>
               {shown.map((o) => (
                 <tr key={o.id} className="clickable" onClick={() => setEdit(o)}>
@@ -106,6 +110,13 @@ export default function Ocorrencias({ mode }: { mode: Mode }) {
                   <td>{o.description}{o.location && <span className="muted small"> · {o.location}</span>}</td>
                   <td className="small">{involvedText(o, employees) || '—'}</td>
                   <td>{o.action ?? '—'}</td>
+                  <td>
+                    {(() => {
+                      const inv = invs.find((i) => i.occurrenceId === o.id)
+                      if (inv) return <button className="btn ghost" onClick={(e) => { e.stopPropagation(); nav(`/investigacoes?id=${inv.id}`) }}>{inv.status === 'concluida' ? 'Concluída' : 'Em andamento'}</button>
+                      return <button className={`btn ${needsInvestigation(o) ? 'primary' : 'ghost'}`} onClick={(e) => { e.stopPropagation(); nav(`/investigacoes?occ=${o.id}`) }}>Investigar</button>
+                    })()}
+                  </td>
                 </tr>
               ))}
             </tbody>

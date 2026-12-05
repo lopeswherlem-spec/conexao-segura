@@ -1,9 +1,12 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import type { Apr, Permit, Benefit, Company, DDS, Employee, EpiDelivery, EpiItem, EpiReceipt, Unit } from './types'
+import type { ActionItem, Investigation, Occurrence, Apr, Permit, Benefit, Company, DDS, Employee, EpiDelivery, EpiItem, EpiReceipt, Unit } from './types'
 import { CONTEST_STATUS_LABEL, ESPECIE_LABEL, ESPECIE_SHORT, TIMELINE_LABEL } from './fap'
 import { PERMIT_CHECKS, PERMIT_LABEL } from './permits'
 import { fmtDate, MONTHS } from './util'
+import { CAUSE_LABEL, PROBABILITY, riskLevel, SEVERITY, SIX_M } from './investigation'
+import { OCCURRENCE_LABEL } from './rules'
+import { ACTION_STATUS } from './people'
 import { DDS_THEMES } from './ddsThemes'
 
 const GREEN: [number, number, number] = [15, 81, 50]
@@ -347,4 +350,127 @@ export function relatorioMensalPdf(company: Company, scope: string, monthLabel: 
   }
   footer(doc)
   doc.save(`relatorio-sst-${monthLabel.replace(/\W+/g, '-').toLowerCase()}.pdf`)
+}
+
+/** Relatório de investigação de acidente com espinha de peixe e 5 porquês */
+export function investigacaoPdf(company: Company, inv: Investigation, occ: Occurrence, actions: ActionItem[], unit: Unit | undefined, employees: Employee[]) {
+  const doc = new jsPDF()
+  header(doc, 'Relatório de Investigação de Acidente', company, unit?.name)
+  const r = riskLevel(inv)
+  const sev = (v: number) => `${v} · ${SEVERITY.find((x) => x.v === v)?.label ?? ''}`
+  const inv2 = (occ.involved ?? [])
+    .map((i) => `${i.name || employees.find((e) => e.id === i.employeeId)?.name || ''}${i.company ? ` (${i.company})` : ''}${i.injury ? `: ${i.injury}` : ''}`)
+    .filter(Boolean)
+    .join('; ')
+  autoTable(doc, {
+    startY: 28,
+    theme: 'plain',
+    styles: { fontSize: 9.5, cellPadding: 1.2 },
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 46 } },
+    body: [
+      ['Ocorrência', `${OCCURRENCE_LABEL[occ.type]} · ${fmtDate(occ.date)}${occ.time ? ' ' + occ.time : ''}`],
+      ['Local', occ.location ?? '—'],
+      ['Envolvidos', inv2 || '—'],
+      ['Descrição', occ.description],
+      ['Investigação', `Aberta em ${fmtDate(inv.openedAt)} · prazo ${fmtDate(inv.deadline)}${inv.concludedAt ? ` · concluída em ${fmtDate(inv.concludedAt)}` : ''}`],
+      ['Equipe', inv.team.join('; ') || '—'],
+      ['Gravidade real', sev(inv.severityReal)],
+      ['Gravidade potencial', sev(inv.severityPotential)],
+      ['Probabilidade', `${inv.probability} · ${PROBABILITY.find((x) => x.v === inv.probability)?.label ?? ''}`],
+      ['Risco de repetição', `${r.score} · ${r.label}. ${r.rule}.`],
+    ],
+  })
+  // @ts-expect-error plugin
+  let y = doc.lastAutoTable.finalY + 4
+  const para = (title: string, text?: string) => {
+    if (!text?.trim()) return
+    if (y > 250) { doc.addPage(); y = 20 }
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.text(title, 14, y)
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5)
+    const lines = doc.splitTextToSize(text, 182)
+    doc.text(lines, 14, y + 5)
+    y += 8 + lines.length * 4.2
+  }
+  para('Sequência dos fatos', inv.narrative)
+  para('Contexto', inv.context)
+  if (inv.witnesses.length) {
+    autoTable(doc, { startY: y, head: [['Testemunha', 'Depoimento']], body: inv.witnesses.map((w) => [`${w.name}${w.role ? `\n${w.role}` : ''}`, w.statement]), headStyles: { fillColor: GREEN }, styles: { fontSize: 9 }, columnStyles: { 0: { cellWidth: 45 } } })
+    // @ts-expect-error plugin
+    y = doc.lastAutoTable.finalY + 6
+  }
+
+  // Espinha de peixe
+  doc.addPage()
+  header(doc, 'Diagrama de Ishikawa (espinha de peixe · 6M)', company, fmtDate(occ.date))
+  const spineY = 150, x0 = 12, x1 = 166
+  doc.setDrawColor(15, 81, 50); doc.setLineWidth(1.2)
+  doc.line(x0, spineY, x1, spineY)
+  doc.setFillColor(...GREEN)
+  doc.roundedRect(x1 + 1, spineY - 20, 30, 40, 2, 2, 'F')
+  doc.setTextColor(255); doc.setFontSize(7.5)
+  doc.text(doc.splitTextToSize(inv.problem || occ.description, 26).slice(0, 9), x1 + 3, spineY - 15)
+  doc.setTextColor(0)
+  const cols = [52, 100, 148]
+  SIX_M.forEach((m, i) => {
+    const top = i < 3
+    const cx = cols[i % 3]
+    const yEnd = top ? 48 : 252
+    doc.setDrawColor(15, 81, 50); doc.setLineWidth(0.6)
+    doc.line(cx, yEnd, cx + 16, spineY)
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10)
+    doc.text(m.label, cx, top ? 42 : 260, { align: 'center' })
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8)
+    const items = inv.ishikawa[m.key]
+    let ty = top ? 56 : 160
+    for (const it of items.slice(0, 9)) {
+      const lines = doc.splitTextToSize(`• ${it}`, top ? 32 : 27)
+      doc.text(lines, top ? cx - 36 : cx - 30, ty)
+      ty += lines.length * 3.4 + 1.2
+    }
+    if (!items.length) { doc.setTextColor(150); doc.text('—', cx - 36, ty); doc.setTextColor(0) }
+  })
+
+  // 5 porquês, causas e ações
+  doc.addPage()
+  header(doc, '5 porquês, causas e plano de ação', company)
+  const whys = inv.whys.filter((w) => w.trim())
+  autoTable(doc, {
+    startY: 28,
+    head: [['', `Problema: ${inv.problem || occ.description}`]],
+    body: whys.length ? whys.map((w, i) => [`Por quê ${i + 1}`, w]) : [['—', 'Não preenchido']],
+    headStyles: { fillColor: GREEN },
+    styles: { fontSize: 9.5 },
+    columnStyles: { 0: { cellWidth: 26, fontStyle: 'bold' } },
+  })
+  // @ts-expect-error plugin
+  y = doc.lastAutoTable.finalY + 6
+  autoTable(doc, {
+    startY: y,
+    head: [['Tipo', 'Causa']],
+    body: inv.causes.length ? inv.causes.map((c) => [CAUSE_LABEL[c.kind], c.text]) : [['—', 'Não definidas']],
+    headStyles: { fillColor: GREEN },
+    styles: { fontSize: 9.5 },
+    columnStyles: { 0: { cellWidth: 38, fontStyle: 'bold' } },
+  })
+  // @ts-expect-error plugin
+  y = doc.lastAutoTable.finalY + 6
+  autoTable(doc, {
+    startY: y,
+    head: [['Ação', 'Responsável', 'Prazo', 'Status']],
+    body: actions.length ? actions.map((a) => [a.what, a.who ?? '—', fmtDate(a.due), ACTION_STATUS[a.status]]) : [['Nenhuma ação cadastrada', '', '', '']],
+    headStyles: { fillColor: GREEN },
+    styles: { fontSize: 9.5 },
+  })
+  // @ts-expect-error plugin
+  y = doc.lastAutoTable.finalY + 6
+  para('Lições aprendidas', inv.lessons)
+  if (y > 250) { doc.addPage(); y = 30 }
+  y += 14
+  doc.setLineWidth(0.3); doc.setDrawColor(0)
+  doc.line(14, y, 90, y); doc.line(120, y, 196, y)
+  doc.setFontSize(9)
+  doc.text('Responsável pela investigação', 14, y + 5)
+  doc.text(`Aprovação${inv.approvedBy ? ': ' + inv.approvedBy : ''}`, 120, y + 5)
+  footer(doc)
+  doc.save(`investigacao-${occ.date}.pdf`)
 }

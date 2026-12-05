@@ -102,7 +102,7 @@ export function conformity(i: Inspection) {
 
 // ---------------------------------------------------------------- Plano de ação
 export const ACTION_STATUS: Record<string, string> = { aberta: 'Aberta', andamento: 'Em andamento', concluida: 'Concluída', cancelada: 'Cancelada' }
-export const ACTION_ORIGIN: Record<string, string> = { inspecao: 'Inspeção', ocorrencia: 'Ocorrência', desvio: 'Desvio / incidente', dds: 'DDS', auditoria: 'Auditoria', outro: 'Outro' }
+export const ACTION_ORIGIN: Record<string, string> = { inspecao: 'Inspeção', ocorrencia: 'Ocorrência', investigacao: 'Investigação de acidente', desvio: 'Desvio / incidente', dds: 'DDS', auditoria: 'Auditoria', outro: 'Outro' }
 
 export const isLate = (a: ActionItem, ref = today()) => (a.status === 'aberta' || a.status === 'andamento') && !!a.due && a.due < ref
 

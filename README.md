@@ -7,6 +7,7 @@ Gestão inteligente de Saúde e Segurança do Trabalho (SST): efetivo diário co
 | Módulo | Funções |
 | --- | --- |
 | Painel | Placar de dias sem acidente por unidade, presentes do dia, DDS do mês, alertas de EPI, pirâmide de segurança |
+| Investigação de acidentes | Aberta a partir da ocorrência, com prazo; equipe, sequência dos fatos e testemunhas; escala de gravidade real e potencial (1 a 5), probabilidade e matriz de risco; espinha de peixe pelos 6M; 5 porquês; causas imediatas, fatores contribuintes e causa raiz; ações direto no plano de ação; relatório em PDF com o diagrama |
 | Pendências | Lista única de tudo que está vencido ou vencendo em todos os módulos (EPI, extintores, CIPA, treinamentos, ASO, plano de ação, permissões, prazos do INSS), com filtro e exportação |
 | Relatórios | Resumo mensal de SST (efetivo, ocorrências, pirâmide, DDS, treinamentos, EPI, inspeções, ações, permissões, afastados) em PDF, Excel e CSV |
 | Placar (modo TV) | Tela cheia para TV na portaria ou refeitório, com recorde e lembrete do dia |

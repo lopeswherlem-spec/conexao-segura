@@ -5,6 +5,7 @@ import { epiAlerts, type Alert } from '../lib/rules'
 import { committeeAlerts, extAlerts } from '../lib/controls'
 import { actionAlerts, asoAlerts, trainingAlerts } from '../lib/people'
 import { permitAlerts } from '../lib/permits'
+import { investigationAlerts } from '../lib/investigation'
 import { prazos } from './Beneficios'
 import { daysBetween, fmtDate, today } from '../lib/util'
 import { Card, Empty, ExportButtons, Page, Stat } from '../components/ui'
@@ -29,6 +30,8 @@ export default function Pendencias() {
   const actions = byUnit(useCollection('actions').items)
   const permits = byUnit(useCollection('permits').items)
   const benefits = byUnit(useCollection('benefits').items)
+  const occurrences = byUnit(useCollection('occurrences').items)
+  const investigations = byUnit(useCollection('investigations').items)
   const [area, setArea] = useState('')
   const [level, setLevel] = useState('')
 
@@ -54,6 +57,7 @@ export default function Pendencias() {
   const tag = (area: string, to: string) => (a: Alert): Item => ({ ...a, area, to })
   const all: Item[] = [
     ...prazoAlerts.map(tag('Contestação INSS', '/afastados')),
+    ...investigationAlerts(occurrences, investigations).map(tag('Investigação', '/investigacoes')),
     ...epiAlerts(epis, deliveries.filter((d) => empIds.has(d.employeeId)), employees).map(tag('EPI', '/epi')),
     ...extAlerts(exts).map(tag('Extintores', '/extintores')),
     ...committeeAlerts(committees, employees).map(tag('CIPA', '/cipa')),

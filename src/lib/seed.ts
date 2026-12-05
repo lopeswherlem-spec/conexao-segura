@@ -1,4 +1,4 @@
-import type { ActionItem, Apr, Aso, Inspection, Permit, TrainingRecord, TrainingType, Benefit, Committee, Extinguisher, TurnoverMonth, Company, DDS, Employee, EpiDelivery, EpiItem, FapOfficial, FapYear, Headcount, Occurrence, Unit } from './types'
+import type { Investigation, ActionItem, Apr, Aso, Inspection, Permit, TrainingRecord, TrainingType, Benefit, Committee, Extinguisher, TurnoverMonth, Company, DDS, Employee, EpiDelivery, EpiItem, FapOfficial, FapYear, Headcount, Occurrence, Unit } from './types'
 import { addDays, today } from './util'
 import { DDS_THEMES } from './ddsThemes'
 import { addMonths, DEFAULT_TRAININGS, INSPECTION_TEMPLATES } from './people'
@@ -227,5 +227,35 @@ export function seedDemo() {
     { id: 'pt2', companyId, unitId: 'u2', kind: 'pte', number: 'PTE-001', date: addDays(t, -4), start: '08:00', end: '10:00', activity: 'Limpeza interna da caixa d’água do viveiro', location: 'Viveiro', workers: employees.filter((e) => e.unitId === 'u2').slice(0, 2).map((e) => e.id), issuer: 'Técnico de Segurança', supervisor: 'Líder do viveiro', watcher: 'Vigia treinado', checks: allOk('pte'), gas: { o2: 20.8, lie: 0, h2s: 0, co: 2, time: '07:50' }, status: 'encerrada', closedAt: addDays(t, -4) },
   ]
 
-  return { companies, units, employees, occurrences, epis, epiDeliveries, dds, headcounts, benefits, fapYears, fapOfficial, extinguishers, committees, turnover, trainingTypes, trainings, asos, inspections, actions, aprs, permits }
+  const investigations: Investigation[] = [
+    {
+      id: 'inv1', companyId, occurrenceId: 'o8', unitId: 'u1', openedAt: addDays(t, -32), deadline: addDays(t, -22), status: 'concluida', concludedAt: addDays(t, -24),
+      team: ['Técnico de Segurança', 'Supervisor de transporte', 'Representante da CIPA', 'Motorista experiente'],
+      narrative: 'Às 16h40, o caminhão de baldeio saiu do talhão carregado para a estrada vicinal. A saída fica após uma curva, sem visibilidade. Um motociclista morador da região vinha pela estrada e colidiu com a lateral do caminhão.',
+      context: 'Fim de turno, horário de maior movimento na estrada (saída da escola e do trabalho). Estrada de terra com poeira. Sem sinalização de saída de veículos.',
+      witnesses: [{ name: 'Ajudante de baldeio', role: 'Ajudante florestal', statement: 'O caminhão parou na saída, mas a poeira e a curva não deixavam ver quem vinha.' }],
+      severityReal: 3, severityPotential: 5, probability: 4,
+      ishikawa: {
+        metodo: ['Sem procedimento de saída para a estrada', 'Sem vigia/sinaleiro'],
+        mao_obra: ['Motorista terceirizado sem integração sobre a rota'],
+        maquina: ['Caminhão sem câmera lateral'],
+        material: [],
+        meio_ambiente: ['Curva sem visibilidade', 'Poeira', 'Horário de pico na estrada'],
+        medida: ['Rota não avaliada na APR de transporte'],
+      },
+      problem: 'Caminhão de baldeio atingiu motociclista na saída do talhão',
+      whys: ['O motorista não viu o motociclista', 'A saída fica após uma curva e havia poeira', 'O ponto de saída foi escolhido só pela distância da carga', 'A APR de transporte não avalia a interface com a estrada pública', 'O modelo de APR não tem item de tráfego externo'],
+      causes: [
+        { kind: 'imediata', text: 'Saída de veículo sem visibilidade e sem sinaleiro' },
+        { kind: 'contribuinte', text: 'Horário de pico e poeira' },
+        { kind: 'raiz', text: 'APR de transporte não avalia a interface com a estrada pública' },
+      ],
+      lessons: 'Toda saída de talhão para estrada pública precisa de avaliação de visibilidade, sinalização e, em horário de pico, sinaleiro.',
+      approvedBy: 'Gerente de operações',
+    },
+  ]
+  actions.find((a) => a.id === 'ac5')!.origin = 'investigacao'
+  actions.find((a) => a.id === 'ac5')!.originId = 'inv1'
+
+  return { investigations, companies, units, employees, occurrences, epis, epiDeliveries, dds, headcounts, benefits, fapYears, fapOfficial, extinguishers, committees, turnover, trainingTypes, trainings, asos, inspections, actions, aprs, permits }
 }

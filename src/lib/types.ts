@@ -328,7 +328,7 @@ export type ActionStatus = 'aberta' | 'andamento' | 'concluida' | 'cancelada'
 
 export interface ActionItem extends Base {
   unitId?: ID
-  origin: 'inspecao' | 'ocorrencia' | 'desvio' | 'dds' | 'auditoria' | 'outro'
+  origin: 'inspecao' | 'ocorrencia' | 'investigacao' | 'desvio' | 'dds' | 'auditoria' | 'outro'
   originId?: ID
   originLabel?: string
   what: string
@@ -388,6 +388,43 @@ export interface Permit extends Base {
   notes?: string
 }
 
+// ---------------------------------------------------------------- Investigação de acidentes
+export type Ishikawa6M = 'metodo' | 'mao_obra' | 'maquina' | 'material' | 'meio_ambiente' | 'medida'
+export type CauseKind = 'imediata' | 'contribuinte' | 'raiz'
+
+export interface Witness {
+  name: string
+  role?: string
+  statement: string
+}
+
+export interface Investigation extends Base {
+  occurrenceId: ID
+  unitId: ID
+  openedAt: string
+  deadline: string
+  status: 'aberta' | 'em_analise' | 'concluida'
+  /** comissão / equipe de investigação */
+  team: string[]
+  /** o que aconteceu, em ordem cronológica */
+  narrative?: string
+  /** tarefa que estava sendo feita, condições do local, clima, turno */
+  context?: string
+  witnesses: Witness[]
+  /** escala 1 a 5 */
+  severityReal: number
+  severityPotential: number
+  probability: number
+  ishikawa: Record<Ishikawa6M, string[]>
+  /** problema que abre os 5 porquês */
+  problem?: string
+  whys: string[]
+  causes: { text: string; kind: CauseKind }[]
+  lessons?: string
+  concludedAt?: string
+  approvedBy?: string
+}
+
 export interface Collections {
   units: Unit
   employees: Employee
@@ -410,6 +447,7 @@ export interface Collections {
   actions: ActionItem
   aprs: Apr
   permits: Permit
+  investigations: Investigation
 }
 
 export type CollectionName = keyof Collections
@@ -436,4 +474,5 @@ export const COLLECTIONS: CollectionName[] = [
   'actions',
   'aprs',
   'permits',
+  'investigations',
 ]
