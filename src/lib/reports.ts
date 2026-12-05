@@ -4,6 +4,8 @@ import { conformity, isLate } from './people'
 import { PERMIT_LABEL } from './permits'
 import { ESPECIE_SHORT } from './fap'
 import { fmtMoney } from './util'
+import { fmtHours, fmtRate, monthRates } from './rates'
+import type { HhtMonth, Unit } from './types'
 
 export interface ReportData {
   employees: Employee[]
@@ -18,6 +20,8 @@ export interface ReportData {
   actions: ActionItem[]
   permits: Permit[]
   benefits: Benefit[]
+  units: Unit[]
+  hht: HhtMonth[]
 }
 
 export interface ReportSection {
@@ -65,6 +69,19 @@ export function monthReport(month: string, d: ReportData): ReportSection[] {
         ['Envolvendo terceiros ou comunidade', String(occ.filter((o) => o.involved?.some((i) => i.kind !== 'proprio')).length)],
       ],
     },
+    (() => {
+      const r = monthRates(month, d.units, d.occurrences, d.hht, d.headcounts, d.employees)
+      return {
+        title: 'Taxas (NBR 14280)',
+        rows: [
+          ['HHT do mês', `${fmtHours(r.hht)} h (${r.source})`],
+          ['Taxa de frequência com afastamento', fmtRate(r.tfCpt)],
+          ['Taxa de frequência total', fmtRate(r.tfTotal)],
+          ['Dias perdidos + debitados', `${r.lost} + ${r.debited}`],
+          ['Taxa de gravidade', fmtRate(r.tg)],
+        ] as [string, string][],
+      }
+    })(),
     {
       title: 'DDS e treinamentos',
       rows: [

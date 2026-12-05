@@ -1,3 +1,4 @@
+import { DEBITED_OPTIONS, lostDays } from '../lib/rates'
 import { useNavigate } from 'react-router-dom'
 import { needsInvestigation } from '../lib/investigation'
 import { useState } from 'react'
@@ -159,6 +160,21 @@ function OccurrenceForm({ occ, types, withInvolved: withInvolvedProp, onClose }:
         <Field label="Hora"><input type="time" value={o.time ?? ''} onChange={(e) => setO({ ...o, time: e.target.value })} /></Field>
         <Field label="Local" full><input value={o.location ?? ''} onChange={(e) => setO({ ...o, location: e.target.value })} placeholder="Ex.: estrada de acesso, talhão 12" /></Field>
         <Field label={withInvolved ? 'O que aconteceu' : 'O que foi observado'} full><textarea rows={3} value={o.description} onChange={(e) => setO({ ...o, description: e.target.value })} /></Field>
+
+        {o.type === 'acidente_cpt' && (
+          <>
+            <Field label="Retorno ao trabalho (deixe vazio se ainda afastado)"><input type="date" value={o.returnDate ?? ''} onChange={(e) => setO({ ...o, returnDate: e.target.value || undefined })} /></Field>
+            <Field label={`Dias perdidos (automático: ${lostDays({ ...o, lostDays: undefined })})`}><input type="number" min={0} value={o.lostDays ?? ''} placeholder="automático" onChange={(e) => setO({ ...o, lostDays: e.target.value === '' ? undefined : Number(e.target.value) })} /></Field>
+            <Field label="Dias debitados (NBR 14280)">
+              <select value={o.debitedReason ?? ''} onChange={(e) => { const opt = DEBITED_OPTIONS.find((x) => x.label === e.target.value); setO({ ...o, debitedReason: e.target.value || undefined, debitedDays: opt ? opt.days : e.target.value === 'Outro' ? o.debitedDays : undefined }) }}>
+                <option value="">Nenhum (lesão temporária)</option>
+                {DEBITED_OPTIONS.map((x) => <option key={x.label} value={x.label}>{x.label} · {x.days.toLocaleString('pt-BR')} dias</option>)}
+                <option value="Outro">Outra perda (informar dias do Quadro 1)</option>
+              </select>
+            </Field>
+            {o.debitedReason === 'Outro' && <Field label="Dias debitados"><input type="number" min={0} value={o.debitedDays ?? ''} onChange={(e) => setO({ ...o, debitedDays: e.target.value === '' ? undefined : Number(e.target.value) })} /></Field>}
+          </>
+        )}
 
         {withInvolved && (
           <div className="full">

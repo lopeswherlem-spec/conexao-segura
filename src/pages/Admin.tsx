@@ -69,6 +69,7 @@ export default function Admin({ firstRun }: { firstRun?: boolean }) {
               <div className="form boxed">
                 <Field label="Nome da unidade" full><input value={unit.name} onChange={(e) => setUnit({ ...unit, name: e.target.value })} /></Field>
                 <Field label="Cidade/UF"><input value={unit.city ?? ''} onChange={(e) => setUnit({ ...unit, city: e.target.value })} /></Field>
+                <Field label="Horas de trabalho por dia (para o HHT)"><input type="number" step="0.1" min={0} value={unit.hoursPerDay ?? ''} placeholder="8,8" onChange={(e) => setUnit({ ...unit, hoursPerDay: e.target.value === '' ? undefined : Number(e.target.value) })} /></Field>
                 <Field label="Início do contador sem acidente"><input type="date" value={unit.counterStart ?? ''} onChange={(e) => setUnit({ ...unit, counterStart: e.target.value })} /></Field>
                 <div className="full row-between">
                   <button className="btn danger ghost" onClick={async () => { await store.remove('units', unit.id); setUnit(null) }}>Excluir</button>

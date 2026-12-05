@@ -1,4 +1,4 @@
-import type { Investigation, ActionItem, Apr, Aso, Inspection, Permit, TrainingRecord, TrainingType, Benefit, Committee, Extinguisher, TurnoverMonth, Company, DDS, Employee, EpiDelivery, EpiItem, FapOfficial, FapYear, Headcount, Occurrence, Unit } from './types'
+import type { HhtMonth, Investigation, ActionItem, Apr, Aso, Inspection, Permit, TrainingRecord, TrainingType, Benefit, Committee, Extinguisher, TurnoverMonth, Company, DDS, Employee, EpiDelivery, EpiItem, FapOfficial, FapYear, Headcount, Occurrence, Unit } from './types'
 import { addDays, today } from './util'
 import { DDS_THEMES } from './ddsThemes'
 import { addMonths, DEFAULT_TRAININGS, INSPECTION_TEMPLATES } from './people'
@@ -34,7 +34,7 @@ export function seedDemo() {
     })
   }
   const occurrences: Occurrence[] = [
-    { id: 'o1', companyId, unitId: 'u1', date: addDays(t, -187), type: 'acidente_cpt', employeeId: 'e6', description: 'Corte na perna durante traçamento com motosserra.', action: 'Reciclagem de operação de motosserra e troca de calças de proteção.' },
+    { id: 'o1', companyId, unitId: 'u1', date: addDays(t, -187), type: 'acidente_cpt', employeeId: 'e6', returnDate: addDays(t, -151), description: 'Corte na perna durante traçamento com motosserra.', action: 'Reciclagem de operação de motosserra e troca de calças de proteção.' },
     { id: 'o2', companyId, unitId: 'u1', date: addDays(t, -40), type: 'acidente_spt', employeeId: 'e3', involved: [{ kind: 'proprio', employeeId: 'e3', name: '', injury: 'Entorse de tornozelo' }], description: 'Entorse de tornozelo em terreno irregular.' },
     { id: 'o11', companyId, unitId: 'u1', date: addDays(t, -2), type: 'desvio', description: 'Operador sem viseira durante traçamento.' },
     { id: 'o12', companyId, unitId: 'u1', date: addDays(t, -6), type: 'quase_acidente', description: 'Trator deslizou em rampa molhada, sem contato com pessoas.' },
@@ -257,5 +257,14 @@ export function seedDemo() {
   actions.find((a) => a.id === 'ac5')!.origin = 'investigacao'
   actions.find((a) => a.id === 'ac5')!.originId = 'inv1'
 
-  return { investigations, companies, units, employees, occurrences, epis, epiDeliveries, dds, headcounts, benefits, fapYears, fapOfficial, extinguishers, committees, turnover, trainingTypes, trainings, asos, inspections, actions, aprs, permits }
+  const hht: HhtMonth[] = [1, 2, 3].flatMap((k) => {
+    const d = new Date(Number(t.slice(0, 4)), Number(t.slice(5, 7)) - 1 - k, 1)
+    const month = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    return [
+      { id: `hht-u1-${month}`, companyId, unitId: 'u1', month, hours: 2780 + k * 37 },
+      { id: `hht-u2-${month}`, companyId, unitId: 'u2', month, hours: 1395 + k * 21 },
+    ]
+  })
+
+  return { hht, investigations, companies, units, employees, occurrences, epis, epiDeliveries, dds, headcounts, benefits, fapYears, fapOfficial, extinguishers, committees, turnover, trainingTypes, trainings, asos, inspections, actions, aprs, permits }
 }

@@ -6,7 +6,7 @@ import { MONTHS, today } from '../lib/util'
 import { Card, ExportButtons, Page } from '../components/ui'
 
 export default function Relatorios() {
-  const { company, unit } = useApp()
+  const { company, unit, units } = useApp()
   const byUnit = useUnitFilter()
   const employees = byUnit(useCollection('employees').items)
   const empIds = new Set(employees.map((e) => e.id))
@@ -23,6 +23,8 @@ export default function Relatorios() {
     actions: byUnit(useCollection('actions').items),
     permits: byUnit(useCollection('permits').items),
     benefits: byUnit(useCollection('benefits').items),
+    units: unit ? [unit] : units,
+    hht: useCollection('hht').items,
   }
   const [month, setMonth] = useState(today().slice(0, 7))
   if (!company) return null

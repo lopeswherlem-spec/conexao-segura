@@ -314,3 +314,10 @@ tr.muted td { opacity: .55; }
 .why-n { font-weight: 600; color: #0f5132; }
 .cause-row { display: grid; grid-template-columns: 170px 1fr 36px; gap: 6px; margin-bottom: 6px; }
 @media (max-width: 760px) { .fb-row { grid-template-columns: 1fr; padding-right: 0; } .fb-spine { grid-template-columns: 1fr 120px; } .cause-row { grid-template-columns: 1fr 36px; } .cause-row select { grid-column: 1 / -1; } .why { grid-template-columns: 1fr; } }
+.rates td, .rates th { white-space: nowrap; }
+.rates tr.total td { font-weight: 700; border-top: 2px solid #0f5132; }
+.small-btn { padding: 2px 8px; font-size: 12px; }
+.rbar { position: relative; min-width: 110px; height: 22px; background: #f1f4f2; border-radius: 6px; overflow: hidden; }
+.rbar span { position: absolute; left: 0; top: 0; bottom: 0; background: #f2b27a; border-radius: 6px; }
+.rbar.tg span { background: #e88b8b; }
+.rbar b { position: relative; padding-left: 8px; line-height: 22px; font-size: 13px; }

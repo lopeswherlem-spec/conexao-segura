@@ -23,10 +23,11 @@ import PlanoAcao from './pages/PlanoAcao'
 import Permissoes from './pages/Permissoes'
 import Pendencias from './pages/Pendencias'
 import Investigacoes from './pages/Investigacoes'
+import Indicadores from './pages/Indicadores'
 import Relatorios from './pages/Relatorios'
 
 const NAV: { group: string; items: { to: string; label: string; icon: string }[] }[] = [
-  { group: 'Visão geral', items: [{ to: '/', label: 'Painel', icon: '◫' }, { to: '/pendencias', label: 'Pendências', icon: '🔔' }, { to: '/relatorios', label: 'Relatórios', icon: '📄' }, { to: '/placar', label: 'Placar (modo TV)', icon: '🏆' }] },
+  { group: 'Visão geral', items: [{ to: '/', label: 'Painel', icon: '◫' }, { to: '/pendencias', label: 'Pendências', icon: '🔔' }, { to: '/relatorios', label: 'Relatórios', icon: '📄' }, { to: '/indicadores', label: 'Taxas TF e TG', icon: '📊' }, { to: '/placar', label: 'Placar (modo TV)', icon: '🏆' }] },
   {
     group: 'Rotina de campo',
     items: [
@@ -156,6 +157,7 @@ function Shell() {
             <Route path="/plano-acao" element={<PlanoAcao />} />
             <Route path="/permissoes" element={<Permissoes />} />
             <Route path="/investigacoes" element={<Investigacoes />} />
+            <Route path="/indicadores" element={<Indicadores />} />
             <Route path="/pendencias" element={<Pendencias />} />
             <Route path="/relatorios" element={<Relatorios />} />
             <Route path="/admin" element={<Admin />} />

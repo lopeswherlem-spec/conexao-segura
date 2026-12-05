@@ -21,6 +21,8 @@ export interface Unit extends Base {
   city?: string
   /** Data de início do contador de dias sem acidente, quando não há acidente registrado */
   counterStart?: string
+  /** Horas de trabalho por dia de presença (para calcular o HHT pelo efetivo). Padrão 8,8 h (44 h semanais) */
+  hoursPerDay?: number
 }
 
 export type EmployeeStatus = 'ativo' | 'afastado' | 'ferias' | 'desligado'
@@ -76,6 +78,22 @@ export interface Occurrence extends Base {
   location?: string
   description: string
   action?: string
+  /** NBR 14280: data de retorno ao trabalho (acidente com afastamento) */
+  returnDate?: string
+  /** NBR 14280: dias perdidos informados manualmente (sobrepõe o cálculo pela data de retorno) */
+  lostDays?: number
+  /** NBR 14280: dias debitados (morte, incapacidade permanente) */
+  debitedDays?: number
+  debitedReason?: string
+}
+
+/** Horas-homem trabalhadas informadas (folha/ponto) para um mês de uma unidade */
+export interface HhtMonth extends Base {
+  unitId: ID
+  /** AAAA-MM */
+  month: string
+  hours: number
+  notes?: string
 }
 
 export interface DDS extends Base {
@@ -448,6 +466,7 @@ export interface Collections {
   aprs: Apr
   permits: Permit
   investigations: Investigation
+  hht: HhtMonth
 }
 
 export type CollectionName = keyof Collections
@@ -475,4 +494,5 @@ export const COLLECTIONS: CollectionName[] = [
   'aprs',
   'permits',
   'investigations',
+  'hht',
 ]
