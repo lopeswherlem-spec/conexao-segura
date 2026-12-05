@@ -65,7 +65,7 @@ export function monthReport(month: string, d: ReportData): ReportSection[] {
       title: 'Ocorrências e pirâmide',
       rows: [
         ...(Object.keys(OCCURRENCE_LABEL) as (keyof typeof OCCURRENCE_LABEL)[]).map((k) => [OCCURRENCE_LABEL[k], String(occ.filter((o) => o.type === k).length)] as [string, string]),
-        ['Pirâmide: topo / meio / base', pyr.map((p) => p.value).join(' / ')],
+        ['Pirâmide (afast. / sem afast. / simples at. / incidente / desvio)', pyr.map((p) => p.value).join(' / ')],
         ['Envolvendo terceiros ou comunidade', String(occ.filter((o) => o.involved?.some((i) => i.kind !== 'proprio')).length)],
       ],
     },

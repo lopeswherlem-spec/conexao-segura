@@ -129,7 +129,7 @@ main { padding: 24px; }
 .pyr-bar { margin: 0 auto; height: 30px; border-radius: 6px; color: #fff; display: grid; place-items: center; transition: width .3s; }
 .pyr-bar.l0 { background: #b71c1c; }
 .pyr-bar.l1 { background: #e65100; }
-.pyr-bar.l2 { background: #f9a825; color: #222; height: 40px; }
+.pyr-bar.l2 { background: #f9a825; color: #222; }
 .pyr-bar.l3 { background: #558b2f; }
 .pyr-bar.l4 { background: #2e7d32; }
 

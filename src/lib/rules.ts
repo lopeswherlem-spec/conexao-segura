@@ -75,13 +75,12 @@ export function scoreboard(unit: Unit | undefined, occurrences: Occurrence[], re
 // ---------------------------------------------------------------- Pirâmide de segurança
 export function pyramid(occurrences: Occurrence[]) {
   const count = (t: OccurrenceType) => occurrences.filter((o) => o.type === t).length
-  const sa = count('primeiros_socorros')
-  const inc = count('quase_acidente')
-  const dev = count('desvio')
   return [
-    { label: 'Acidentes com afastamento', value: count('acidente_cpt') },
-    { label: 'Acidentes sem afastamento', value: count('acidente_spt') },
-    { label: 'Base: simples atendimento + incidente + desvio', value: sa + inc + dev, detail: `${sa} simples atendimentos · ${inc} incidentes · ${dev} desvios` },
+    { label: 'Acidente com afastamento', value: count('acidente_cpt') },
+    { label: 'Acidente sem afastamento', value: count('acidente_spt') },
+    { label: 'Acidente com simples atendimento', value: count('primeiros_socorros') },
+    { label: 'Incidente (quase acidente)', value: count('quase_acidente') },
+    { label: 'Desvio', value: count('desvio') },
   ] as { label: string; value: number; detail?: string }[]
 }
 

@@ -71,7 +71,7 @@ export default function Dashboard() {
           <div className="pyramid">
             {pyr.map((p, i) => (
               <div key={p.label} className="pyr-row">
-                <div className={`pyr-bar l${i}`} style={{ width: `${30 + i * 32}%` }}>
+                <div className={`pyr-bar l${i}`} style={{ width: `${22 + i * 19.5}%` }}>
                   <strong>{p.value}</strong>
                 </div>
                 <span>{p.label}{p.detail && <small className="muted"><br />{p.detail}</small>}</span>
