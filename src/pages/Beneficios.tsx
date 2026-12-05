@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useApp, useCollection } from '../lib/app'
+import { mergeTurnover } from '../lib/turnover'
 import { store, uid } from '../lib/store'
 import {
   chance,
@@ -50,7 +51,8 @@ function nextPrazo(b: Benefit) {
 export default function Beneficios() {
   const { company, unitId } = useApp()
   const benefits = useCollection('benefits').items
-  const years = useCollection('fapYears').items
+  const rawYears = useCollection('fapYears').items
+  const turnover = useCollection('turnover').items
   const official = useCollection('fapOfficial').items
   const employees = useCollection('employees').items
   const [edit, setEdit] = useState<Benefit | null>(null)
@@ -58,6 +60,7 @@ export default function Beneficios() {
   const [filter, setFilter] = useState<'todos' | 'ativos' | 'fap' | 'prazo'>('todos')
   const t = today()
   if (!company) return null
+  const years = mergeTurnover(rawYears, turnover, company.id)
 
   const list = benefits
     .filter((b) => !unitId || !b.unitId || b.unitId === unitId)

@@ -13,6 +13,9 @@ import Admin from './pages/Admin'
 import Placar from './pages/Placar'
 import Beneficios from './pages/Beneficios'
 import Fap from './pages/Fap'
+import Extintores from './pages/Extintores'
+import Cipa from './pages/Cipa'
+import Rotatividade from './pages/Rotatividade'
 
 const NAV: { group: string; items: { to: string; label: string; icon: string }[] }[] = [
   { group: 'Visão geral', items: [{ to: '/', label: 'Painel', icon: '◫' }, { to: '/placar', label: 'Placar (modo TV)', icon: '🏆' }] },
@@ -29,6 +32,8 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
     group: 'Controles',
     items: [
       { to: '/epi', label: 'EPI', icon: '🦺' },
+      { to: '/extintores', label: 'Extintores', icon: '🧯' },
+      { to: '/cipa', label: 'CIPA e CIPATR', icon: '🤝' },
       { to: '/colaboradores', label: 'Colaboradores', icon: '▦' },
     ],
   },
@@ -36,6 +41,7 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
     group: 'Inteligência previdenciária',
     items: [
       { to: '/afastados', label: 'Afastados e contestação', icon: '⚖️' },
+      { to: '/rotatividade', label: 'Rotatividade', icon: '🔄' },
       { to: '/fap', label: 'FAP · projeção', icon: '📈' },
     ],
   },
@@ -108,6 +114,9 @@ function Shell() {
             <Route path="/desvios" element={<Ocorrencias mode="desvios" />} />
             <Route path="/afastados" element={<Beneficios />} />
             <Route path="/fap" element={<Fap />} />
+            <Route path="/extintores" element={<Extintores />} />
+            <Route path="/cipa" element={<Cipa />} />
+            <Route path="/rotatividade" element={<Rotatividade />} />
             <Route path="/epi" element={<EpiPage />} />
             <Route path="/colaboradores" element={<Colaboradores />} />
             <Route path="/admin" element={<Admin />} />

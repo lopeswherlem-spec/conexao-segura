@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useApp, useCollection, useUnitFilter } from '../lib/app'
 import { epiAlerts, headcountSummary, OCCURRENCE_LABEL, occurrenceTone, pyramid, scoreboard } from '../lib/rules'
 import { daysBetween, fmtDate, today } from '../lib/util'
+import { committeeAlerts, extAlerts } from '../lib/controls'
 import { Badge, Card, Empty, Page, Stat } from '../components/ui'
 
 export default function Dashboard() {
@@ -13,6 +14,9 @@ export default function Dashboard() {
   const dds = byUnit(useCollection('dds').items)
   const epis = useCollection('epis').items
   const deliveries = useCollection('epiDeliveries').items
+  const exts = byUnit(useCollection('extinguishers').items)
+  const committees = useCollection('committees').items
+  const otherAlerts = [...extAlerts(exts).filter((a) => a.level !== 'info'), ...committeeAlerts(committees, employees)]
 
   const t = today()
   const boards = (unit ? [unit] : units).map((u) => ({ u, b: scoreboard(u, occurrences) }))
@@ -77,6 +81,14 @@ export default function Dashboard() {
           <p className="muted small">Tratar a base (simples atendimentos, incidentes e desvios) é o que evita o acidente grave no topo.</p>
         </Card>
       </div>
+
+      {otherAlerts.length > 0 && (
+        <Card title="Extintores e CIPA" actions={<><Link className="btn ghost" to="/extintores">Extintores</Link><Link className="btn ghost" to="/cipa">CIPA</Link></>}>
+          <ul className="alerts">
+            {otherAlerts.slice(0, 6).map((a, i) => <li key={i} className={a.level}><strong>{a.title}</strong><span>{a.detail}</span></li>)}
+          </ul>
+        </Card>
+      )}
 
       <Card title="Ocorrências recentes (30 dias)">
         {last30.length === 0 ? (

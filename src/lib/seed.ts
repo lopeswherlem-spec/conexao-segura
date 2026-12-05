@@ -1,4 +1,4 @@
-import type { Benefit, Company, DDS, Employee, EpiDelivery, EpiItem, FapOfficial, FapYear, Headcount, Occurrence, Unit } from './types'
+import type { Benefit, Committee, Extinguisher, TurnoverMonth, Company, DDS, Employee, EpiDelivery, EpiItem, FapOfficial, FapYear, Headcount, Occurrence, Unit } from './types'
 import { addDays, today } from './util'
 import { DDS_THEMES } from './ddsThemes'
 
@@ -122,5 +122,52 @@ export function seedDemo() {
       id: 'b4', companyId, unitId: 'u1', employeeId: 'e2', employeeName: nm('e2'), nb: '6055544433', especie: '31', cid: 'J11', dib: addDays(t, -6), retornoPrevisto: addDays(t, 4), rmi: 1900, contestStatus: 'nao_avaliado', timeline: [],
     },
   ]
-  return { companies, units, employees, occurrences, epis, epiDeliveries, dds, headcounts, benefits, fapYears, fapOfficial }
+  const extinguishers: Extinguisher[] = [
+    { id: 'x1', companyId, unitId: 'u1', number: '01', type: 'PQS-ABC', capacity: '6 kg', location: 'Ônibus de apoio – frente de corte', rechargeDue: addDays(t, 200), hydroDue: addDays(t, 900), active: true, inspections: [{ id: 'xi1', date: addDays(t, -10), ok: true, failed: [], responsible: 'Técnico de Segurança' }] },
+    { id: 'x2', companyId, unitId: 'u1', number: '02', type: 'PQS-BC', capacity: '4 kg', location: 'Trator florestal TF-03', rechargeDue: addDays(t, 18), hydroDue: addDays(t, 400), active: true, inspections: [{ id: 'xi2', date: addDays(t, -12), ok: true, failed: [], responsible: 'Técnico de Segurança' }] },
+    { id: 'x3', companyId, unitId: 'u1', number: '03', type: 'AP', capacity: '10 L', location: 'Container de apoio / refeitório', rechargeDue: addDays(t, -6), hydroDue: addDays(t, 1200), active: true, inspections: [{ id: 'xi3', date: addDays(t, -40), ok: true, failed: [] }] },
+    { id: 'x4', companyId, unitId: 'u2', number: '04', type: 'CO2', capacity: '6 kg', location: 'Casa de bombas', rechargeDue: addDays(t, 150), hydroDue: addDays(t, 45), active: true, inspections: [{ id: 'xi4', date: addDays(t, -3), ok: false, failed: ['Sinalização de parede e piso'], responsible: 'Brigadista' }] },
+    { id: 'x5', companyId, unitId: 'u2', number: '05', type: 'PQS-ABC', capacity: '6 kg', location: 'Depósito de defensivos', rechargeDue: addDays(t, 300), hydroDue: addDays(t, 1500), active: true, inspections: [{ id: 'xi5', date: addDays(t, -5), ok: true, failed: [] }] },
+  ]
+  const mStart = addDays(t, -150)
+  const committees: Committee[] = [
+    {
+      id: 'c1', companyId, unitId: 'u1', kind: 'CIPATR', electionDate: addDays(mStart, -20), mandateStart: mStart, mandateEnd: addDays(mStart, 729),
+      members: [
+        { employeeId: 'e5', name: nm('e5'), side: 'indicado', titular: true, role: 'presidente', trained: addDays(mStart, -5) },
+        { employeeId: 'e1', name: nm('e1'), side: 'eleito', titular: true, role: 'vice', candidacy: addDays(mStart, -50), trained: addDays(mStart, -5) },
+        { employeeId: 'e7', name: nm('e7'), side: 'eleito', titular: true, role: 'membro', candidacy: addDays(mStart, -48), trained: addDays(mStart, -5) },
+        { employeeId: 'e9', name: nm('e9'), side: 'eleito', titular: false, role: 'membro', candidacy: addDays(mStart, -45) },
+        { employeeId: 'e12', name: nm('e12'), side: 'indicado', titular: true, role: 'secretario', trained: addDays(mStart, -5) },
+      ],
+    },
+    {
+      id: 'c2', companyId, unitId: 'u2', kind: 'CIPA', electionDate: addDays(t, -330), mandateStart: addDays(t, -310), mandateEnd: addDays(t, 54),
+      members: [
+        { employeeId: 'e17', name: nm('e17'), side: 'indicado', titular: true, role: 'presidente', trained: addDays(t, -315) },
+        { employeeId: 'e19', name: nm('e19'), side: 'eleito', titular: true, role: 'vice', candidacy: addDays(t, -360), trained: addDays(t, -315) },
+        { employeeId: 'e21', name: nm('e21'), side: 'eleito', titular: false, role: 'membro', candidacy: addDays(t, -358), trained: addDays(t, -315) },
+      ],
+    },
+    {
+      id: 'c0', companyId, unitId: 'u2', kind: 'CIPA', electionDate: addDays(t, -700), mandateStart: addDays(t, -675), mandateEnd: addDays(t, -311),
+      members: [{ employeeId: 'e20', name: nm('e20'), side: 'eleito', titular: true, role: 'vice', candidacy: addDays(t, -720), trained: addDays(t, -680) }],
+    },
+  ]
+  const turnover: TurnoverMonth[] = []
+  const curMonth = Number(t.slice(5, 7))
+  for (const yr of [y - 2, y - 1, y]) {
+    for (let m = 1; m <= 12; m++) {
+      if (yr === y && m >= curMonth) break
+      for (const [u, base] of [['u1', 150], ['u2', 40]] as const) {
+        const k = (m * 7 + yr + (u === 'u1' ? 0 : 3)) % 9
+        turnover.push({
+          id: `to-${u}-${yr}-${m}`, companyId, unitId: u, month: `${yr}-${String(m).padStart(2, '0')}`,
+          headcountStart: base + ((m + yr) % 6), admissoes: u === 'u1' ? 4 + (k % 5) : 1 + (k % 2),
+          semJustaCausa: u === 'u1' ? 2 + (k % 3) : k % 2, fimContrato: u === 'u1' ? 1 + (k % 2) : 0, pedidoDemissao: k % 3 === 0 ? 1 : 0, justaCausa: k === 4 ? 1 : 0,
+        })
+      }
+    }
+  }
+  return { companies, units, employees, occurrences, epis, epiDeliveries, dds, headcounts, benefits, fapYears, fapOfficial, extinguishers, committees, turnover }
 }

@@ -191,6 +191,74 @@ export interface FapOfficial extends Base {
   custoPct?: number
 }
 
+// ---------------------------------------------------------------- Extintores
+export type ExtType = 'AP' | 'PQS-BC' | 'PQS-ABC' | 'CO2' | 'ESPUMA' | 'OUTRO'
+
+export interface ExtInspection {
+  id: ID
+  date: string
+  ok: boolean
+  /** itens reprovados */
+  failed: string[]
+  responsible?: string
+  notes?: string
+}
+
+export interface Extinguisher extends Base {
+  unitId: ID
+  number: string
+  type: ExtType
+  capacity?: string
+  location: string
+  /** Validade da recarga (manutenção nível 2) */
+  rechargeDue?: string
+  /** Próximo teste hidrostático (nível 3) */
+  hydroDue?: string
+  inspections: ExtInspection[]
+  active: boolean
+}
+
+// ---------------------------------------------------------------- CIPA / CIPATR
+export type CommitteeRole = 'presidente' | 'vice' | 'secretario' | 'membro'
+
+export interface CommitteeMember {
+  employeeId?: ID
+  name: string
+  side: 'eleito' | 'indicado'
+  titular: boolean
+  role: CommitteeRole
+  /** Data do registro da candidatura (início da estabilidade dos eleitos) */
+  candidacy?: string
+  trained?: string
+}
+
+export interface Committee extends Base {
+  unitId?: ID
+  kind: 'CIPA' | 'CIPATR'
+  electionDate?: string
+  mandateStart: string
+  mandateEnd: string
+  members: CommitteeMember[]
+  notes?: string
+}
+
+// ---------------------------------------------------------------- Rotatividade
+export interface TurnoverMonth extends Base {
+  unitId: ID
+  /** AAAA-MM */
+  month: string
+  headcountStart?: number
+  admissoes?: number
+  /** Sem justa causa por iniciativa da empresa (inclui rescisão antecipada de contrato a prazo) */
+  semJustaCausa?: number
+  /** Término de contrato por prazo determinado / experiência */
+  fimContrato?: number
+  pedidoDemissao?: number
+  justaCausa?: number
+  acordo?: number
+  outros?: number
+}
+
 export interface Collections {
   units: Unit
   employees: Employee
@@ -202,6 +270,9 @@ export interface Collections {
   benefits: Benefit
   fapYears: FapYear
   fapOfficial: FapOfficial
+  extinguishers: Extinguisher
+  committees: Committee
+  turnover: TurnoverMonth
 }
 
 export type CollectionName = keyof Collections
@@ -217,4 +288,7 @@ export const COLLECTIONS: CollectionName[] = [
   'benefits',
   'fapYears',
   'fapOfficial',
+  'extinguishers',
+  'committees',
+  'turnover',
 ]

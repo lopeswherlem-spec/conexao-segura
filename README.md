@@ -15,6 +15,9 @@ Gestão inteligente de Saúde e Segurança do Trabalho (SST): efetivo diário co
 | Desvios e incidentes | Desvios e incidentes (quase acidentes). Pirâmide: topo com afastamento, meio sem afastamento, base = simples atendimento + incidente + desvio |
 | Afastados e contestação | Benefícios B91, B92, B93, B94, B31, CAT de óbito; linha do tempo (ciência da empresa, jurídico, protocolo no INSS, decisão, recurso); prazos de contestação do NTEP e recurso; parecer de chance; impacto em reais no FAP; dossiê em PDF |
 | FAP · projeção | Projeção das 3 próximas vigências (Resolução CNPS 1.347/2021): frequência, gravidade, custo, vínculos, massa salarial, rotatividade, travas por óbito/invalidez e por rotatividade, RAT ajustado e custo em reais |
+| Extintores | Recarga, teste hidrostático, inspeção mensal com checklist, localização e alertas |
+| CIPA e CIPATR | Mandatos (CIPA 1 ano, CIPATR 2 anos), eleitos e indicados, titulares e suplentes, treinamento, estabilidade até 1 ano após o mandato, alerta de nova eleição e de cipeiro desligado |
+| Rotatividade | Lançamento mensal por unidade (admissões e desligamentos por tipo), taxa geral, taxa do FAP e média de 2 anos com alerta acima de 75%, ligado à projeção do FAP |
 | Colaboradores | Cadastro, cadastro rápido colando lista ou importando planilha |
 | Administração | Várias empresas e unidades, backup e restauração |
 
@@ -48,4 +51,4 @@ Os dados de cada empresa ficam isolados por regras de acesso no banco (Row Level
 
 ## Próximas fases
 
-CIPA e CIPATR com estabilidade, extintores, APR, alojamento, contatos, convites de usuários por empresa.
+APR, alojamento, contatos, convites de usuários por empresa.

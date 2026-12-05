@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useApp, useCollection } from '../lib/app'
+import { mergeTurnover } from '../lib/turnover'
 import { store, uid } from '../lib/store'
 import { countsForFap, ESPECIE_SHORT, eventDate, GRAV_WEIGHT, projectFap, rotatividadeAno, vigenciasAfetadas } from '../lib/fap'
 import type { FapOfficial, FapYear } from '../lib/types'
@@ -13,10 +14,12 @@ const n2 = (v?: number) => (v === undefined ? '—' : v.toLocaleString('pt-BR', 
 export default function Fap() {
   const { company } = useApp()
   const benefits = useCollection('benefits').items
-  const years = useCollection('fapYears').items
+  const rawYears = useCollection('fapYears').items
+  const turnover = useCollection('turnover').items
   const official = useCollection('fapOfficial').items
   const [tab, setTab] = useState<'projecao' | 'dados'>('projecao')
   if (!company) return null
+  const years = mergeTurnover(rawYears, turnover, company.id)
   const y = Number(today().slice(0, 4))
   const vigs = [y + 1, y + 2, y + 3]
   const proj = vigs.map((v) => projectFap(v, benefits, years, official, company))
@@ -101,7 +104,7 @@ export default function Fap() {
                 </table>
               )}
             </Card>
-            <Card title="Rotatividade por ano">
+            <Card title="Rotatividade por ano" actions={<Link className="btn ghost" to="/rotatividade">Controle mensal</Link>}>
               {rots.length === 0 ? (
                 <Empty>Informe admissões, rescisões e vínculos no início do ano na aba "Dados".</Empty>
               ) : (
@@ -123,7 +126,7 @@ export default function Fap() {
         </>
       )}
 
-      {tab === 'dados' && <Dados years={years} official={official} />}
+      {tab === 'dados' && <Dados years={rawYears} official={official} />}
     </Page>
   )
 }
