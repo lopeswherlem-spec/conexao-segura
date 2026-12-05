@@ -1,7 +1,7 @@
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { AppProvider, useApp } from './lib/app'
-import { isDemo, store } from './lib/store'
+import { isDemo, store, subscribe, syncState } from './lib/store'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Efetivo from './pages/Efetivo'
@@ -16,9 +16,16 @@ import Fap from './pages/Fap'
 import Extintores from './pages/Extintores'
 import Cipa from './pages/Cipa'
 import Rotatividade from './pages/Rotatividade'
+import Treinamentos from './pages/Treinamentos'
+import AsoPage from './pages/Aso'
+import Inspecoes from './pages/Inspecoes'
+import PlanoAcao from './pages/PlanoAcao'
+import Permissoes from './pages/Permissoes'
+import Pendencias from './pages/Pendencias'
+import Relatorios from './pages/Relatorios'
 
 const NAV: { group: string; items: { to: string; label: string; icon: string }[] }[] = [
-  { group: 'Visão geral', items: [{ to: '/', label: 'Painel', icon: '◫' }, { to: '/placar', label: 'Placar (modo TV)', icon: '🏆' }] },
+  { group: 'Visão geral', items: [{ to: '/', label: 'Painel', icon: '◫' }, { to: '/pendencias', label: 'Pendências', icon: '🔔' }, { to: '/relatorios', label: 'Relatórios', icon: '📄' }, { to: '/placar', label: 'Placar (modo TV)', icon: '🏆' }] },
   {
     group: 'Rotina de campo',
     items: [
@@ -26,6 +33,18 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
       { to: '/dds', label: 'DDS', icon: '🗣️' },
       { to: '/ocorrencias', label: 'Ocorrências', icon: '🚨' },
       { to: '/desvios', label: 'Desvios e incidentes', icon: '⚠️' },
+      { to: '/inspecoes', label: 'Inspeções', icon: '🔍' },
+      { to: '/permissoes', label: 'APR e Permissões (PT)', icon: '📝' },
+      { to: '/plano-acao', label: 'Plano de ação', icon: '✅' },
+    ],
+  },
+  {
+    group: 'Pessoas',
+    items: [
+      { to: '/colaboradores', label: 'Colaboradores', icon: '▦' },
+      { to: '/treinamentos', label: 'Treinamentos', icon: '🎓' },
+      { to: '/aso', label: 'ASO / exames', icon: '🩺' },
+      { to: '/cipa', label: 'CIPA e CIPATR', icon: '🤝' },
     ],
   },
   {
@@ -33,8 +52,6 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
     items: [
       { to: '/epi', label: 'EPI', icon: '🦺' },
       { to: '/extintores', label: 'Extintores', icon: '🧯' },
-      { to: '/cipa', label: 'CIPA e CIPATR', icon: '🤝' },
-      { to: '/colaboradores', label: 'Colaboradores', icon: '▦' },
     ],
   },
   {
@@ -47,6 +64,17 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
   },
   { group: 'Plataforma', items: [{ to: '/admin', label: 'Administração', icon: '⚙' }] },
 ]
+
+function SyncBadge() {
+  const s = useSyncExternalStore(subscribe, syncState)
+  const offline = !s.online
+  const label = s.syncing ? 'Enviando…' : offline ? `Sem internet${s.pending ? ` · ${s.pending} aguardando envio` : ''}` : s.pending ? `${s.pending} aguardando envio` : 'Sincronizado'
+  return (
+    <button className={`sync-badge ${offline ? 'off' : s.pending ? 'pend' : 'ok'}`} onClick={() => store.flush?.()} title={s.error ? `Último erro: ${s.error}` : 'Clique para enviar agora'}>
+      <span className="dot" /> {label}
+    </button>
+  )
+}
 
 function Shell() {
   const { user, loading, companies, company, setCompanyId, units, unitId, setUnitId } = useApp()
@@ -102,6 +130,7 @@ function Shell() {
             ))}
           </select>
           <span className="spacer" />
+          {!isDemo && <SyncBadge />}
           <span className="muted small hide-sm">{user.email}</span>
           <button className="btn ghost" onClick={() => store.signOut()}>Sair</button>
         </header>
@@ -119,6 +148,13 @@ function Shell() {
             <Route path="/rotatividade" element={<Rotatividade />} />
             <Route path="/epi" element={<EpiPage />} />
             <Route path="/colaboradores" element={<Colaboradores />} />
+            <Route path="/treinamentos" element={<Treinamentos />} />
+            <Route path="/aso" element={<AsoPage />} />
+            <Route path="/inspecoes" element={<Inspecoes />} />
+            <Route path="/plano-acao" element={<PlanoAcao />} />
+            <Route path="/permissoes" element={<Permissoes />} />
+            <Route path="/pendencias" element={<Pendencias />} />
+            <Route path="/relatorios" element={<Relatorios />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>

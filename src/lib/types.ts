@@ -108,6 +108,24 @@ export interface EpiDelivery extends Base {
   reason: 'admissao' | 'troca' | 'perda' | 'dano' | 'outro'
   unitCost?: number
   ca?: string
+  /** Termo de entrega assinado que cobre esta entrega */
+  receiptId?: ID
+}
+
+/** Termo de entrega de EPI: uma assinatura e uma foto para todos os itens entregues de uma vez */
+export interface EpiReceipt extends Base {
+  employeeId: ID
+  date: string
+  /** data e hora ISO da assinatura */
+  signedAt: string
+  /** assinatura desenhada na tela (PNG em data URL) */
+  signature: string
+  /** foto do colaborador no ato da entrega (JPEG em data URL) */
+  photo?: string
+  geo?: { lat: number; lng: number; acc?: number }
+  deliveredBy?: string
+  device?: string
+  deliveryIds: ID[]
 }
 
 // ---------------------------------------------------------------- FAP e benefícios
@@ -259,6 +277,117 @@ export interface TurnoverMonth extends Base {
   outros?: number
 }
 
+// ---------------------------------------------------------------- Treinamentos e ASO
+export interface TrainingType extends Base {
+  name: string
+  nr?: string
+  hours?: number
+  /** Validade em meses (vazio = não vence) */
+  validityMonths?: number
+  /** Funções que exigem este treinamento (vazio = ninguém obrigatório) */
+  requiredRoles: string[]
+}
+
+export interface TrainingRecord extends Base {
+  employeeId: ID
+  typeId: ID
+  date: string
+  hours?: number
+  instructor?: string
+  notes?: string
+}
+
+export type AsoType = 'admissional' | 'periodico' | 'retorno' | 'mudanca' | 'demissional'
+
+export interface Aso extends Base {
+  employeeId: ID
+  type: AsoType
+  date: string
+  result: 'apto' | 'inapto' | 'apto_restricao'
+  nextDue?: string
+  doctor?: string
+  notes?: string
+}
+
+// ---------------------------------------------------------------- Inspeções e plano de ação
+export type Answer = 'c' | 'nc' | 'na'
+
+export interface Inspection extends Base {
+  unitId: ID
+  date: string
+  templateId: string
+  title: string
+  target?: string
+  inspector?: string
+  answers: Record<string, Answer>
+  ncNotes: Record<string, string>
+  notes?: string
+}
+
+export type ActionStatus = 'aberta' | 'andamento' | 'concluida' | 'cancelada'
+
+export interface ActionItem extends Base {
+  unitId?: ID
+  origin: 'inspecao' | 'ocorrencia' | 'desvio' | 'dds' | 'auditoria' | 'outro'
+  originId?: ID
+  originLabel?: string
+  what: string
+  why?: string
+  how?: string
+  who?: string
+  due?: string
+  cost?: number
+  status: ActionStatus
+  doneAt?: string
+  evidence?: string
+}
+
+// ---------------------------------------------------------------- APR e Permissões de Trabalho
+export interface AprStep {
+  step: string
+  hazards: string
+  controls: string
+  /** 1 baixo · 2 médio · 3 alto */
+  risk: 1 | 2 | 3
+}
+
+export interface Apr extends Base {
+  unitId: ID
+  number: string
+  date: string
+  activity: string
+  location?: string
+  team: ID[]
+  steps: AprStep[]
+  ppe: string[]
+  preparedBy?: string
+  approvedBy?: string
+  status: 'rascunho' | 'aprovada' | 'encerrada'
+}
+
+export type PermitKind = 'geral' | 'altura' | 'pte' | 'quente' | 'eletrica' | 'escavacao' | 'icamento'
+
+export interface Permit extends Base {
+  unitId: ID
+  kind: PermitKind
+  number: string
+  date: string
+  start?: string
+  end?: string
+  activity: string
+  location?: string
+  aprId?: ID
+  workers: ID[]
+  issuer?: string
+  supervisor?: string
+  watcher?: string
+  checks: Record<string, boolean>
+  gas?: { o2?: number; lie?: number; h2s?: number; co?: number; time?: string }
+  status: 'aberta' | 'encerrada' | 'cancelada'
+  closedAt?: string
+  notes?: string
+}
+
 export interface Collections {
   units: Unit
   employees: Employee
@@ -267,12 +396,20 @@ export interface Collections {
   dds: DDS
   epis: EpiItem
   epiDeliveries: EpiDelivery
+  epiReceipts: EpiReceipt
   benefits: Benefit
   fapYears: FapYear
   fapOfficial: FapOfficial
   extinguishers: Extinguisher
   committees: Committee
   turnover: TurnoverMonth
+  trainingTypes: TrainingType
+  trainings: TrainingRecord
+  asos: Aso
+  inspections: Inspection
+  actions: ActionItem
+  aprs: Apr
+  permits: Permit
 }
 
 export type CollectionName = keyof Collections
@@ -285,10 +422,18 @@ export const COLLECTIONS: CollectionName[] = [
   'dds',
   'epis',
   'epiDeliveries',
+  'epiReceipts',
   'benefits',
   'fapYears',
   'fapOfficial',
   'extinguishers',
   'committees',
   'turnover',
+  'trainingTypes',
+  'trainings',
+  'asos',
+  'inspections',
+  'actions',
+  'aprs',
+  'permits',
 ]

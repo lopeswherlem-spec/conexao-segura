@@ -44,6 +44,8 @@ export interface DataStore {
   save<K extends CollectionName>(name: K, item: Collections[K]): Promise<Collections[K]>
   saveMany<K extends CollectionName>(name: K, items: Collections[K][]): Promise<void>
   remove(name: CollectionName, id: ID): Promise<void>
+  /** envia agora o que ficou na fila offline (só no modo nuvem) */
+  flush?(): Promise<void>
 }
 
 // ---------------------------------------------------------------- modo demonstração
@@ -59,10 +61,10 @@ const write = (k: string, v: unknown) => storage.set(LS + k, JSON.stringify(v))
 
 class LocalStore implements DataStore {
   constructor() {
-    if (!storage.get(LS + 'seeded-v3')) {
+    if (!storage.get(LS + 'seeded-v4')) {
       const data = seedDemo()
       for (const [k, v] of Object.entries(data)) write(k, v)
-      storage.set(LS + 'seeded-v3', '1')
+      storage.set(LS + 'seeded-v4', '1')
     }
   }
   async currentUser() {
@@ -127,16 +129,115 @@ class LocalStore implements DataStore {
   }
 }
 
-// ---------------------------------------------------------------- Supabase
+// ---------------------------------------------------------------- Supabase (com modo offline)
+/*
+ * Funciona sem internet:
+ * - toda leitura bem-sucedida fica guardada no aparelho (cache);
+ * - sem sinal, as leituras vêm do cache e as gravações entram numa fila (outbox);
+ * - quando o sinal volta, a fila é enviada na ordem em que foi gravada.
+ */
+type Row = { id: ID; company_id: ID; collection: CollectionName; data: unknown; updated_at: string }
+type Op = { kind: 'upsert'; rows: Row[] } | { kind: 'delete'; id: ID }
+
+const OUTBOX = LS + 'outbox'
+const cacheKey = (companyId: ID, name: string) => `${LS}cache:${companyId}:${name}`
+const readJson = <T,>(k: string, fallback: T): T => {
+  try {
+    const raw = storage.get(k)
+    return raw ? (JSON.parse(raw) as T) : fallback
+  } catch {
+    return fallback
+  }
+}
+const isNetworkError = (e: unknown) => {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true
+  const msg = String((e as { message?: string })?.message ?? e)
+  return /fetch|network|Failed to fetch|Load failed|timeout/i.test(msg)
+}
+
+export interface SyncState {
+  online: boolean
+  pending: number
+  syncing: boolean
+  lastSync?: string
+  error?: string
+}
+let sync: SyncState = { online: typeof navigator === 'undefined' ? true : navigator.onLine, pending: readJson<Op[]>(OUTBOX, []).length, syncing: false }
+export const syncState = () => sync
+const setSync = (patch: Partial<SyncState>) => {
+  sync = { ...sync, ...patch }
+  emit()
+}
+
 class SupabaseStore implements DataStore {
   private sb: SupabaseClient
   constructor(sb: SupabaseClient) {
     this.sb = sb
     sb.auth.onAuthStateChange(() => emit())
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        setSync({ online: true })
+        this.flush()
+      })
+      window.addEventListener('offline', () => setSync({ online: false }))
+      setInterval(() => this.flush(), 30000)
+      setTimeout(() => this.flush(), 1500)
+    }
+  }
+  private outbox() {
+    return readJson<Op[]>(OUTBOX, [])
+  }
+  private setOutbox(ops: Op[]) {
+    storage.set(OUTBOX, JSON.stringify(ops))
+    setSync({ pending: ops.length })
+  }
+  /** Envia a fila pendente. Para no primeiro erro de rede e tenta de novo depois. */
+  async flush() {
+    if (sync.syncing) return
+    let ops = this.outbox()
+    if (!ops.length) return
+    setSync({ syncing: true, error: undefined })
+    try {
+      while (ops.length) {
+        const op = ops[0]
+        const { error } = op.kind === 'upsert' ? await this.sb.from('records').upsert(op.rows) : await this.sb.from('records').delete().eq('id', op.id)
+        if (error) {
+          if (isNetworkError(error)) throw error
+          // erro de dados (ex.: permissão): registra e descarta para não travar a fila
+          setSync({ error: error.message })
+        }
+        ops = ops.slice(1)
+        this.setOutbox(ops)
+      }
+      setSync({ online: true, lastSync: new Date().toISOString() })
+    } catch {
+      setSync({ online: false })
+    } finally {
+      setSync({ syncing: false })
+    }
+  }
+  private updateCache(rows: Row[], removeId?: ID) {
+    const groups = new Map<string, Row[]>()
+    for (const r of rows) {
+      const k = cacheKey(r.company_id, r.collection)
+      groups.set(k, [...(groups.get(k) ?? []), r])
+    }
+    for (const [k, list] of groups) {
+      const cur = readJson<{ id: ID }[]>(k, [])
+      const map = new Map(cur.map((x) => [x.id, x]))
+      for (const r of list) map.set(r.id, r.data as { id: ID })
+      storage.set(k, JSON.stringify([...map.values()]))
+    }
+    if (removeId)
+      for (const k of storage.keys().filter((x) => x.startsWith(LS + 'cache:'))) {
+        const cur = readJson<{ id: ID }[]>(k, [])
+        if (cur.some((x) => x.id === removeId)) storage.set(k, JSON.stringify(cur.filter((x) => x.id !== removeId)))
+      }
   }
   async currentUser() {
-    const { data } = await this.sb.auth.getUser()
-    return data.user ? { id: data.user.id, email: data.user.email ?? '' } : null
+    const { data } = await this.sb.auth.getSession()
+    const u = data.session?.user
+    return u ? { id: u.id, email: u.email ?? '' } : null
   }
   async signIn(email: string, password: string) {
     const { error } = await this.sb.auth.signInWithPassword({ email, password })
@@ -150,9 +251,16 @@ class SupabaseStore implements DataStore {
     await this.sb.auth.signOut()
   }
   async listCompanies() {
-    const { data, error } = await this.sb.from('companies').select('*').order('name')
-    if (error) throw error
-    return (data ?? []) as Company[]
+    try {
+      const { data, error } = await this.sb.from('companies').select('*').order('name')
+      if (error) throw error
+      storage.set(LS + 'cache:companies', JSON.stringify(data ?? []))
+      return (data ?? []) as Company[]
+    } catch (e) {
+      if (!isNetworkError(e)) throw e
+      setSync({ online: false })
+      return readJson<Company[]>(LS + 'cache:companies', [])
+    }
   }
   async saveCompany(c: Company) {
     const { data: existing } = await this.sb.from('companies').select('id').eq('id', c.id)
@@ -173,13 +281,24 @@ class SupabaseStore implements DataStore {
     return c
   }
   async list<K extends CollectionName>(name: K, companyId: ID) {
-    const { data, error } = await this.sb
-      .from('records')
-      .select('data')
-      .eq('company_id', companyId)
-      .eq('collection', name)
-    if (error) throw error
-    return (data ?? []).map((r) => r.data as Collections[K])
+    let items: Collections[K][]
+    try {
+      const { data, error } = await this.sb.from('records').select('data').eq('company_id', companyId).eq('collection', name)
+      if (error) throw error
+      items = (data ?? []).map((r) => r.data as Collections[K])
+      storage.set(cacheKey(companyId, name), JSON.stringify(items))
+    } catch (e) {
+      if (!isNetworkError(e)) throw e
+      setSync({ online: false })
+      items = readJson<Collections[K][]>(cacheKey(companyId, name), [])
+    }
+    // aplica o que ainda está na fila, para a tela mostrar o que foi gravado offline
+    const map = new Map(items.map((x) => [x.id, x]))
+    for (const op of this.outbox()) {
+      if (op.kind === 'delete') map.delete(op.id)
+      else for (const r of op.rows) if (r.collection === name && r.company_id === companyId) map.set(r.id, r.data as Collections[K])
+    }
+    return [...map.values()]
   }
   async save<K extends CollectionName>(name: K, item: Collections[K]) {
     await this.saveMany(name, [item])
@@ -187,21 +306,36 @@ class SupabaseStore implements DataStore {
   }
   async saveMany<K extends CollectionName>(name: K, items: Collections[K][]) {
     const now = new Date().toISOString()
-    const rows = items.map((item) => ({
+    const rows: Row[] = items.map((item) => ({
       id: item.id,
       company_id: item.companyId,
       collection: name,
       data: { ...item, updatedAt: now, createdAt: item.createdAt ?? now },
       updated_at: now,
     }))
-    const { error } = await this.sb.from('records').upsert(rows)
-    if (error) throw error
+    await this.write({ kind: 'upsert', rows })
+    this.updateCache(rows)
     emit()
   }
   async remove(_name: CollectionName, id: ID) {
-    const { error } = await this.sb.from('records').delete().eq('id', id)
-    if (error) throw error
+    await this.write({ kind: 'delete', id })
+    this.updateCache([], id)
     emit()
+  }
+  /** Grava direto se houver sinal e a fila estiver vazia; senão entra na fila. */
+  private async write(op: Op) {
+    const queue = this.outbox()
+    if (!queue.length && sync.online !== false) {
+      try {
+        const { error } = op.kind === 'upsert' ? await this.sb.from('records').upsert(op.rows) : await this.sb.from('records').delete().eq('id', op.id)
+        if (!error) return
+        if (!isNetworkError(error)) throw error
+      } catch (e) {
+        if (!isNetworkError(e)) throw e
+      }
+      setSync({ online: false })
+    }
+    this.setOutbox([...queue, op])
   }
 }
 

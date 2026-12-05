@@ -252,3 +252,34 @@ main { padding: 24px; }
 .turnover input { width: 90px; }
 .turnover tr.total td { background: var(--green-soft); font-weight: 600; }
 tr.muted td { opacity: .55; }
+.tpl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.tpl { text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.tpl:hover { border-color: var(--green-2); background: var(--green-soft); }
+.checklist td:first-child { width: 60%; }
+.nc-note { display: block; width: 100%; margin-top: 4px; }
+.apr textarea { width: 100%; min-width: 160px; }
+.form.four { grid-template-columns: repeat(4, 1fr); }
+.matrix th { font-size: .7rem; white-space: nowrap; }
+.matrix td { white-space: nowrap; }
+@media (max-width: 900px) { .form.four { grid-template-columns: 1fr 1fr; } }
+.pend-area { display: inline-block; font-size: 11px; font-weight: 600; background: #e7f1ec; color: #0f5132; border-radius: 6px; padding: 1px 7px; margin-right: 6px; text-decoration: none; }
+.sigpad { position: relative; border: 2px dashed #b7c4bd; border-radius: 10px; background: #fff; height: 170px; touch-action: none; }
+.sigpad canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
+.sig-hint { position: absolute; inset: 0; display: grid; place-items: center; color: #9aa7a0; pointer-events: none; }
+.sig-clear { position: absolute; right: 6px; top: 6px; }
+.photocap { display: flex; gap: 12px; align-items: center; }
+.photocap img, .photo-empty { width: 110px; height: 110px; object-fit: cover; border-radius: 10px; border: 1px solid #dfe5e1; }
+.photo-empty { display: grid; place-items: center; color: #9aa7a0; font-size: 12px; background: #f5f7f6; }
+.mode-switch { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.epi-lines { display: grid; gap: 6px; }
+.epi-line { display: grid; grid-template-columns: 1fr 90px 130px 36px; gap: 6px; }
+.receipt { display: flex; gap: 12px; align-items: flex-start; border: 1px solid #e3e8e5; border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+.receipt img { width: 72px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid #e3e8e5; background: #fff; }
+.receipt img.sig { width: 150px; object-fit: contain; }
+@media (max-width: 640px) { .epi-line { grid-template-columns: 1fr 70px; } }
+.nowrap { white-space: nowrap; } td.nowrap .btn { margin-left: 4px; }
+.sync-badge { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #dfe5e1; background: #fff; border-radius: 99px; padding: 4px 10px; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.sync-badge .dot { width: 8px; height: 8px; border-radius: 50%; background: #2e9e62; }
+.sync-badge.pend .dot { background: #e0a100; }
+.sync-badge.off { background: #fff4e5; border-color: #f2c48d; }
+.sync-badge.off .dot { background: #d9480f; }

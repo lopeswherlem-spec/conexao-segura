@@ -1,7 +1,8 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import type { Benefit, Company, DDS, Employee, EpiDelivery, EpiItem, Unit } from './types'
+import type { Apr, Permit, Benefit, Company, DDS, Employee, EpiDelivery, EpiItem, EpiReceipt, Unit } from './types'
 import { CONTEST_STATUS_LABEL, ESPECIE_LABEL, ESPECIE_SHORT, TIMELINE_LABEL } from './fap'
+import { PERMIT_CHECKS, PERMIT_LABEL } from './permits'
 import { fmtDate, MONTHS } from './util'
 import { DDS_THEMES } from './ddsThemes'
 
@@ -31,7 +32,7 @@ function footer(doc: jsPDF) {
 }
 
 /** Ficha de controle de entrega de EPI (NR-6) de um colaborador */
-export function fichaEpiPdf(company: Company, unit: Unit | undefined, emp: Employee, deliveries: EpiDelivery[], epis: EpiItem[]) {
+export function fichaEpiPdf(company: Company, unit: Unit | undefined, emp: Employee, deliveries: EpiDelivery[], epis: EpiItem[], receipts: EpiReceipt[] = []) {
   const doc = new jsPDF()
   header(doc, 'Ficha de Controle de Entrega de EPI – NR-6', company)
   doc.setFontSize(10)
@@ -45,9 +46,12 @@ export function fichaEpiPdf(company: Company, unit: Unit | undefined, emp: Emplo
   autoTable(doc, { startY: 28, body: info, theme: 'plain', styles: { fontSize: 10, cellPadding: 1 }, columnStyles: { 0: { fontStyle: 'bold', cellWidth: 40 } } })
   const epiMap = new Map(epis.map((e) => [e.id, e]))
   const reasons: Record<string, string> = { admissao: 'Admissão', troca: 'Troca', perda: 'Perda', dano: 'Dano', outro: 'Outro' }
-  const rows = [...deliveries]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((d) => [fmtDate(d.date), epiMap.get(d.epiId)?.name ?? '—', d.ca ?? epiMap.get(d.epiId)?.ca ?? '—', String(d.qty), reasons[d.reason] ?? d.reason, ''])
+  const sorted = [...deliveries].sort((a, b) => a.date.localeCompare(b.date))
+  const rMap = new Map(receipts.map((r) => [r.id, r]))
+  const rows = sorted.map((d) => {
+    const r = d.receiptId ? rMap.get(d.receiptId) : undefined
+    return [fmtDate(d.date), epiMap.get(d.epiId)?.name ?? '—', d.ca ?? epiMap.get(d.epiId)?.ca ?? '—', String(d.qty), reasons[d.reason] ?? d.reason, r ? `\n\nEletrônica · ${new Date(r.signedAt).toLocaleString('pt-BR')}` : '']
+  })
   // @ts-expect-error lastAutoTable é adicionado pelo plugin
   const y = doc.lastAutoTable.finalY + 4
   doc.setFontSize(8.5)
@@ -62,7 +66,21 @@ export function fichaEpiPdf(company: Company, unit: Unit | undefined, emp: Emplo
     body: rows.length ? rows : [['—', 'Nenhuma entrega registrada', '', '', '', '']],
     headStyles: { fillColor: GREEN },
     styles: { fontSize: 9, minCellHeight: 9 },
-    columnStyles: { 5: { cellWidth: 50 } },
+    columnStyles: { 5: { cellWidth: 52, fontSize: 6.5, textColor: 90 } },
+    didParseCell: (h) => {
+      if (h.section === 'body' && h.column.index === 5 && sorted[h.row.index]?.receiptId) h.cell.styles.minCellHeight = 16
+    },
+    didDrawCell: (h) => {
+      if (h.section !== 'body' || h.column.index !== 5) return
+      const d = sorted[h.row.index]
+      const r = d?.receiptId ? rMap.get(d.receiptId) : undefined
+      if (!r?.signature) return
+      try {
+        doc.addImage(r.signature, 'PNG', h.cell.x + 2, h.cell.y + 1, 34, 9)
+      } catch {
+        /* imagem inválida */
+      }
+    },
   })
   // @ts-expect-error plugin
   const end = doc.lastAutoTable.finalY + 20
@@ -71,6 +89,53 @@ export function fichaEpiPdf(company: Company, unit: Unit | undefined, emp: Emplo
   doc.setFontSize(9)
   doc.text('Assinatura do colaborador', 14, end + 5)
   doc.text('Responsável pela entrega', 120, end + 5)
+
+  // Comprovantes eletrônicos: foto, assinatura, data, hora e local
+  const used = receipts.filter((r) => sorted.some((d) => d.receiptId === r.id)).sort((a, b) => a.signedAt.localeCompare(b.signedAt))
+  if (used.length) {
+    doc.addPage()
+    header(doc, 'Comprovantes eletrônicos de entrega de EPI', company, emp.name)
+    let yy = 30
+    doc.setFontSize(8)
+    doc.setTextColor(90)
+    doc.text(doc.splitTextToSize('Cada termo abaixo reúne os EPIs entregues no mesmo ato, com assinatura feita na tela pelo colaborador, foto no momento da entrega, data, hora e localização registradas pelo aparelho.', 182), 14, yy)
+    doc.setTextColor(0)
+    yy += 10
+    for (const r of used) {
+      if (yy > 245) {
+        doc.addPage()
+        yy = 20
+      }
+      doc.setDrawColor(210)
+      doc.roundedRect(14, yy, 182, 44, 2, 2)
+      try {
+        if (r.photo) doc.addImage(r.photo, 'JPEG', 17, yy + 3, 38, 38)
+      } catch {
+        /* foto inválida */
+      }
+      try {
+        doc.addImage(r.signature, 'PNG', 60, yy + 22, 50, 16)
+      } catch {
+        /* assinatura inválida */
+      }
+      doc.line(60, yy + 39, 112, yy + 39)
+      doc.setFontSize(7)
+      doc.text('Assinatura do colaborador', 60, yy + 42)
+      doc.setFontSize(9)
+      doc.setFont('helvetica', 'bold')
+      doc.text(`Termo de ${new Date(r.signedAt).toLocaleString('pt-BR')}`, 60, yy + 7)
+      doc.setFont('helvetica', 'normal')
+      doc.setFontSize(8)
+      doc.text(r.geo ? `Local: ${r.geo.lat}, ${r.geo.lng}${r.geo.acc ? ` (±${r.geo.acc} m)` : ''}` : 'Local: não disponível', 60, yy + 12)
+      if (r.deliveredBy) doc.text(`Entregue por: ${r.deliveredBy}`, 60, yy + 16)
+      const items = r.deliveryIds
+        .map((id) => sorted.find((d) => d.id === id))
+        .filter(Boolean)
+        .map((d) => `${d!.qty}x ${epiMap.get(d!.epiId)?.name ?? '—'} (CA ${d!.ca ?? '—'})`)
+      doc.text(doc.splitTextToSize(items.join('\n'), 80), 116, yy + 7)
+      yy += 48
+    }
+  }
   footer(doc)
   doc.save(`ficha-epi-${emp.name.replace(/\W+/g, '-').toLowerCase()}.pdf`)
 }
@@ -192,4 +257,94 @@ export function dossiePdf(
     })
   footer(doc)
   doc.save(`dossie-${b.employeeName.replace(/\W+/g, '-').toLowerCase()}-${b.nb ?? b.dib}.pdf`)
+}
+
+function signatureBlock(doc: jsPDF, title: string, names: string[]) {
+  autoTable(doc, {
+    // @ts-expect-error plugin
+    startY: doc.lastAutoTable.finalY + 6,
+    head: [[title, 'Assinatura']],
+    body: names.length ? names.map((n) => [n, '']) : [['', '']],
+    headStyles: { fillColor: GREEN },
+    styles: { fontSize: 9, minCellHeight: 9 },
+    columnStyles: { 1: { cellWidth: 70 } },
+  })
+}
+
+export function aprPdf(company: Company, a: Apr, employees: Employee[], unit?: Unit) {
+  const doc = new jsPDF()
+  header(doc, `APR ${a.number} – ${a.activity}`, company, `${unit?.name ?? ''} · ${fmtDate(a.date)}`)
+  autoTable(doc, {
+    startY: 28,
+    theme: 'plain',
+    styles: { fontSize: 10, cellPadding: 1 },
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 40 } },
+    body: [['Local', a.location ?? '—'], ['Elaborada por', a.preparedBy ?? '—'], ['Aprovada por', a.approvedBy ?? '—'], ['EPIs obrigatórios', a.ppe.join(', ') || '—']],
+  })
+  const R = { 1: 'Baixo', 2: 'Médio', 3: 'Alto' } as const
+  autoTable(doc, {
+    // @ts-expect-error plugin
+    startY: doc.lastAutoTable.finalY + 4,
+    head: [['Etapa', 'Perigos e riscos', 'Medidas de controle', 'Risco']],
+    body: a.steps.map((s) => [s.step, s.hazards, s.controls, R[s.risk]]),
+    headStyles: { fillColor: GREEN },
+    styles: { fontSize: 9 },
+  })
+  signatureBlock(doc, 'Equipe ciente desta APR', a.team.map((id) => employees.find((e) => e.id === id)?.name ?? ''))
+  footer(doc)
+  doc.save(`${a.number}.pdf`)
+}
+
+export function permitPdf(company: Company, p: Permit, employees: Employee[], unit?: Unit, apr?: Apr) {
+  const doc = new jsPDF()
+  header(doc, `${p.number} – ${PERMIT_LABEL[p.kind]}`, company, `${unit?.name ?? ''} · ${fmtDate(p.date)} ${p.start ?? ''}–${p.end ?? ''}`)
+  autoTable(doc, {
+    startY: 28,
+    theme: 'plain',
+    styles: { fontSize: 10, cellPadding: 1 },
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 40 } },
+    body: [
+      ['Atividade', p.activity],
+      ['Local', p.location ?? '—'],
+      ['APR', apr ? `${apr.number} · ${apr.activity}` : '—'],
+      ['Emitente', p.issuer ?? '—'],
+      ['Supervisor', p.supervisor ?? '—'],
+      ...(p.kind === 'pte' ? [['Vigia', p.watcher ?? '—'], ['Gases', `O₂ ${p.gas?.o2 ?? '—'}% · LIE ${p.gas?.lie ?? '—'}% · H₂S ${p.gas?.h2s ?? '—'} ppm · CO ${p.gas?.co ?? '—'} ppm`]] : []),
+      ['Status', p.status],
+    ],
+  })
+  autoTable(doc, {
+    // @ts-expect-error plugin
+    startY: doc.lastAutoTable.finalY + 4,
+    head: [['Verificação', 'OK']],
+    body: PERMIT_CHECKS[p.kind].map((c) => [c, p.checks[c] ? 'Sim' : 'Não']),
+    headStyles: { fillColor: GREEN },
+    styles: { fontSize: 9 },
+    columnStyles: { 1: { cellWidth: 20 } },
+  })
+  signatureBlock(doc, 'Executantes', p.workers.map((id) => employees.find((e) => e.id === id)?.name ?? ''))
+  signatureBlock(doc, 'Liberação e encerramento', [`Emitente: ${p.issuer ?? ''}`, `Supervisor: ${p.supervisor ?? ''}`, ...(p.kind === 'pte' ? [`Vigia: ${p.watcher ?? ''}`] : []), 'Encerramento (data/hora):'])
+  footer(doc)
+  doc.save(`${p.number}.pdf`)
+}
+
+/** Relatório mensal consolidado de SST */
+export function relatorioMensalPdf(company: Company, scope: string, monthLabel: string, sections: { title: string; rows: [string, string][] }[]) {
+  const doc = new jsPDF()
+  header(doc, `Relatório mensal de SST · ${monthLabel}`, company, scope)
+  let y = 30
+  for (const s of sections) {
+    autoTable(doc, {
+      startY: y,
+      head: [[s.title, '']],
+      body: s.rows.length ? s.rows : [['—', '']],
+      headStyles: { fillColor: GREEN },
+      styles: { fontSize: 9.5 },
+      columnStyles: { 0: { cellWidth: 120 }, 1: { halign: 'right', fontStyle: 'bold' } },
+    })
+    // @ts-expect-error plugin
+    y = doc.lastAutoTable.finalY + 6
+  }
+  footer(doc)
+  doc.save(`relatorio-sst-${monthLabel.replace(/\W+/g, '-').toLowerCase()}.pdf`)
 }

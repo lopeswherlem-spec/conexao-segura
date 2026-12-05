@@ -1,6 +1,8 @@
-import type { Benefit, Committee, Extinguisher, TurnoverMonth, Company, DDS, Employee, EpiDelivery, EpiItem, FapOfficial, FapYear, Headcount, Occurrence, Unit } from './types'
+import type { ActionItem, Apr, Aso, Inspection, Permit, TrainingRecord, TrainingType, Benefit, Committee, Extinguisher, TurnoverMonth, Company, DDS, Employee, EpiDelivery, EpiItem, FapOfficial, FapYear, Headcount, Occurrence, Unit } from './types'
 import { addDays, today } from './util'
 import { DDS_THEMES } from './ddsThemes'
+import { addMonths, DEFAULT_TRAININGS, INSPECTION_TEMPLATES } from './people'
+import { APR_TEMPLATES, PERMIT_CHECKS } from './permits'
 
 /** Dados fictícios para o ambiente de demonstração. */
 export function seedDemo() {
@@ -169,5 +171,61 @@ export function seedDemo() {
       }
     }
   }
-  return { companies, units, employees, occurrences, epis, epiDeliveries, dds, headcounts, benefits, fapYears, fapOfficial, extinguishers, committees, turnover }
+  // ------------------------------------------------ treinamentos e ASO
+  const trainingTypes: TrainingType[] = DEFAULT_TRAININGS.map((x, i) => ({ ...x, id: `tt${i + 1}`, companyId }))
+  const trainings: TrainingRecord[] = []
+  const asos: Aso[] = []
+  employees.forEach((e, i) => {
+    trainingTypes.forEach((tt, k) => {
+      const req = tt.requiredRoles.includes('*') || tt.requiredRoles.includes(e.role ?? '')
+      if (!req) return
+      if ((i + k) % 7 === 3) return // alguns faltando
+      const ago = tt.validityMonths && (i + k) % 5 === 0 ? tt.validityMonths * 30 + 10 : 30 + ((i * 13 + k * 17) % 200)
+      trainings.push({ id: `tr${i}-${k}`, companyId, employeeId: e.id, typeId: tt.id, date: addDays(t, -ago), hours: tt.hours, instructor: 'Técnico de Segurança' })
+    })
+    if (i % 9 === 4) return // sem ASO
+    const date = addDays(t, -(i % 6 === 0 ? 380 : 40 + i * 11))
+    asos.push({ id: `aso${i}`, companyId, employeeId: e.id, type: i % 4 === 0 ? 'admissional' : 'periodico', date, result: i === 11 ? 'apto_restricao' : 'apto', nextDue: addMonths(date, 12), doctor: 'Dra. Médica do Trabalho' })
+  })
+
+  // ------------------------------------------------ inspeções e plano de ação
+  const tpl = (id: string) => INSPECTION_TEMPLATES.find((x) => x.id === id)!
+  const mkInsp = (id: string, unitId: string, days: number, templateId: string, target: string, ncIdx: number[]): Inspection => {
+    const tp = tpl(templateId)
+    const answers: Record<string, 'c' | 'nc' | 'na'> = {}
+    const ncNotes: Record<string, string> = {}
+    tp.items.forEach((it, k) => {
+      answers[it] = ncIdx.includes(k) ? 'nc' : 'c'
+      if (ncIdx.includes(k)) ncNotes[it] = 'Corrigir conforme plano de ação.'
+    })
+    return { id, companyId, unitId, date: addDays(t, -days), templateId, title: tp.name, target, inspector: 'Técnico de Segurança', answers, ncNotes }
+  }
+  const inspections: Inspection[] = [
+    mkInsp('in1', 'u1', 3, 'frente', 'Frente Norte · Talhão 12', [7, 9]),
+    mkInsp('in2', 'u1', 10, 'veiculo', 'Ônibus ABC-1234', [5]),
+    mkInsp('in3', 'u1', 18, 'maquina', 'Motosserra MS-07', []),
+    mkInsp('in4', 'u2', 7, 'quimicos', 'Depósito do viveiro', [0, 4]),
+    mkInsp('in5', 'u1', 40, 'alojamento', 'Alojamento Fazenda Boa Vista', [2]),
+  ]
+  const actions: ActionItem[] = [
+    { id: 'ac1', companyId, unitId: 'u1', origin: 'inspecao', originId: 'in1', originLabel: 'Inspeção Frente Norte', what: 'Instalar sanitário químico na Frente Norte', why: 'NR-31: instalação sanitária na frente de trabalho', who: 'Encarregado de campo', due: addDays(t, 5), status: 'andamento', createdAt: addDays(t, -3) },
+    { id: 'ac2', companyId, unitId: 'u1', origin: 'inspecao', originId: 'in1', originLabel: 'Inspeção Frente Norte', what: 'Providenciar rádio de comunicação para a equipe de corte', who: 'Supervisor', due: addDays(t, -2), status: 'aberta', createdAt: addDays(t, -3) },
+    { id: 'ac3', companyId, unitId: 'u1', origin: 'inspecao', originId: 'in2', originLabel: 'Inspeção ônibus', what: 'Recarregar extintor do ônibus ABC-1234', who: 'Manutenção', due: addDays(t, -5), status: 'concluida', doneAt: addDays(t, -7), evidence: 'Nota fiscal da recarga', cost: 85, createdAt: addDays(t, -10) },
+    { id: 'ac4', companyId, unitId: 'u2', origin: 'desvio', originId: 'o7', originLabel: 'Produto sem rótulo', what: 'Rotular todos os frascos e treinar equipe do viveiro', who: 'Líder do viveiro', due: addDays(t, 10), status: 'aberta', createdAt: addDays(t, -3) },
+    { id: 'ac5', companyId, unitId: 'u1', origin: 'ocorrencia', originId: 'o8', originLabel: 'Atropelamento de motociclista', what: 'Placas de saída de veículos e vigia na estrada', who: 'Coordenação de transporte', due: addDays(t, -20), status: 'concluida', doneAt: addDays(t, -25), cost: 1200, createdAt: addDays(t, -32) },
+  ]
+
+  // ------------------------------------------------ APR e permissões
+  const team = employees.filter((e) => e.unitId === 'u1').slice(0, 4).map((e) => e.id)
+  const at = APR_TEMPLATES[0]
+  const aprs: Apr[] = [
+    { id: 'apr1', companyId, unitId: 'u1', number: 'APR-001', date: addDays(t, -1), activity: at.name, location: 'Frente Norte · Talhão 12', team, steps: at.steps, ppe: at.ppe, preparedBy: 'Técnico de Segurança', approvedBy: 'Supervisor de campo', status: 'aprovada' },
+  ]
+  const allOk = (k: keyof typeof PERMIT_CHECKS) => Object.fromEntries(PERMIT_CHECKS[k].map((c) => [c, true]))
+  const permits: Permit[] = [
+    { id: 'pt1', companyId, unitId: 'u1', kind: 'geral', number: 'PT-001', date: t, start: '07:00', end: '16:00', activity: 'Corte florestal com motosserra', location: 'Frente Norte · Talhão 12', aprId: 'apr1', workers: team, issuer: 'Técnico de Segurança', supervisor: 'Supervisor de campo', checks: allOk('geral'), status: 'aberta' },
+    { id: 'pt2', companyId, unitId: 'u2', kind: 'pte', number: 'PTE-001', date: addDays(t, -4), start: '08:00', end: '10:00', activity: 'Limpeza interna da caixa d’água do viveiro', location: 'Viveiro', workers: employees.filter((e) => e.unitId === 'u2').slice(0, 2).map((e) => e.id), issuer: 'Técnico de Segurança', supervisor: 'Líder do viveiro', watcher: 'Vigia treinado', checks: allOk('pte'), gas: { o2: 20.8, lie: 0, h2s: 0, co: 2, time: '07:50' }, status: 'encerrada', closedAt: addDays(t, -4) },
+  ]
+
+  return { companies, units, employees, occurrences, epis, epiDeliveries, dds, headcounts, benefits, fapYears, fapOfficial, extinguishers, committees, turnover, trainingTypes, trainings, asos, inspections, actions, aprs, permits }
 }

@@ -3,7 +3,8 @@ import { useApp, useCollection, useUnitFilter } from '../lib/app'
 import { store, uid } from '../lib/store'
 import { deliveryCost, epiAlerts, nextSwaps } from '../lib/rules'
 import { fichaEpiPdf } from '../lib/pdf'
-import type { EpiDelivery, EpiItem } from '../lib/types'
+import type { Employee, EpiDelivery, EpiItem, EpiReceipt } from '../lib/types'
+import { PhotoCapture, SignaturePad, useGeo } from '../components/capture'
 import { daysBetween, fmtDate, fmtMoney, today } from '../lib/util'
 import { Badge, Card, Empty, ExportButtons, Field, Modal, Page, Stat, useToast } from '../components/ui'
 
@@ -106,13 +107,13 @@ export default function EpiPage() {
       )}
 
       {tab === 'entregas' && (
-        <Card actions={<ExportButtons name="entregas-epi" rows={() => deliveries.map((d) => ({ Data: fmtDate(d.date), Colaborador: empName(d.employeeId), EPI: epiName(d.epiId), CA: d.ca, Qtd: d.qty, Motivo: d.reason, Custo: deliveryCost(d, epis) }))} />}>
+        <Card actions={<ExportButtons name="entregas-epi" rows={() => deliveries.map((d) => ({ Data: fmtDate(d.date), Colaborador: empName(d.employeeId), EPI: epiName(d.epiId), CA: d.ca, Qtd: d.qty, Motivo: d.reason, Custo: deliveryCost(d, epis), Assinado: d.receiptId ? 'sim' : 'não' }))} />}>
           <table className="table">
-            <thead><tr><th>Data</th><th>Colaborador</th><th>EPI</th><th>CA</th><th>Qtd</th><th>Custo</th></tr></thead>
+            <thead><tr><th>Data</th><th>Colaborador</th><th>EPI</th><th>CA</th><th>Qtd</th><th>Custo</th><th>Comprovante</th></tr></thead>
             <tbody>
               {[...deliveries].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 200).map((d) => (
                 <tr key={d.id}>
-                  <td>{fmtDate(d.date)}</td><td>{empName(d.employeeId)}</td><td>{epiName(d.epiId)}</td><td>{d.ca ?? '—'}</td><td>{d.qty}</td><td>{fmtMoney(deliveryCost(d, epis))}</td>
+                  <td>{fmtDate(d.date)}</td><td>{empName(d.employeeId)}</td><td>{epiName(d.epiId)}</td><td>{d.ca ?? '—'}</td><td>{d.qty}</td><td>{fmtMoney(deliveryCost(d, epis))}</td><td>{d.receiptId ? <Badge tone="good">assinado</Badge> : <Badge tone="warn">pendente</Badge>}</td>
                 </tr>
               ))}
             </tbody>
@@ -125,7 +126,7 @@ export default function EpiPage() {
       {tab === 'custos' && <Custos deliveries={deliveries} epis={epis} />}
 
       {editEpi && <EpiForm epi={editEpi} onClose={() => setEditEpi(null)} />}
-      {newDelivery && <DeliveryForm onClose={() => setNewDelivery(false)} onSaved={() => toast.show('Entrega registrada e estoque atualizado')} />}
+      {newDelivery && <DeliveryForm onClose={() => setNewDelivery(false)} onSaved={(m) => toast.show(m)} />}
       {toast.node}
       {units.length === 0 && <Empty>Cadastre unidades em Administração.</Empty>}
     </Page>
@@ -137,16 +138,21 @@ function Fichas({ deliveries }: { deliveries: EpiDelivery[] }) {
   const byUnit = useUnitFilter()
   const employees = byUnit(useCollection('employees').items).filter((e) => e.status !== 'desligado').sort((a, b) => a.name.localeCompare(b.name))
   const epis = useCollection('epis').items
+  const receipts = useCollection('epiReceipts').items
   const swaps = nextSwaps(epis, deliveries)
+  const [signFor, setSignFor] = useState<Employee | null>(null)
+  const [viewFor, setViewFor] = useState<Employee | null>(null)
+  const toast = useToast()
   const t = today()
   if (!company) return null
   return (
     <Card>
       <table className="table">
-        <thead><tr><th>Colaborador</th><th>Função</th><th>Entregas</th><th>Próxima troca</th><th></th></tr></thead>
+        <thead><tr><th>Colaborador</th><th>Função</th><th>Entregas</th><th>Assinaturas</th><th>Próxima troca</th><th></th></tr></thead>
         <tbody>
           {employees.map((e) => {
             const mine = deliveries.filter((d) => d.employeeId === e.id)
+            const pending = mine.filter((d) => !d.receiptId)
             const next = swaps.filter((s) => s.employeeId === e.id).sort((a, b) => a.due.localeCompare(b.due))[0]
             const late = next && next.due < t
             return (
@@ -154,13 +160,21 @@ function Fichas({ deliveries }: { deliveries: EpiDelivery[] }) {
                 <td>{e.name}</td>
                 <td>{e.role}</td>
                 <td>{mine.length}</td>
+                <td>{mine.length === 0 ? '—' : pending.length ? <Badge tone="warn">{pending.length} sem assinatura</Badge> : <Badge tone="good">todas assinadas</Badge>}</td>
                 <td>{next ? <>{fmtDate(next.due)} · {next.epi.name} {late && <Badge tone="bad">atrasada</Badge>}</> : '—'}</td>
-                <td><button className="btn ghost" onClick={() => fichaEpiPdf(company, units.find((u) => u.id === e.unitId), e, mine, epis)}>Ficha PDF</button></td>
+                <td className="nowrap">
+                  {pending.length > 0 && <button className="btn primary" onClick={() => setSignFor(e)}>Colher assinatura</button>}
+                  <button className="btn ghost" onClick={() => setViewFor(e)}>Comprovantes</button>
+                  <button className="btn ghost" onClick={() => fichaEpiPdf(company, units.find((u) => u.id === e.unitId), e, mine, epis, receipts.filter((r) => r.employeeId === e.id))}>Ficha PDF</button>
+                </td>
               </tr>
             )
           })}
         </tbody>
       </table>
+      {signFor && <SignPending employee={signFor} pending={deliveries.filter((d) => d.employeeId === signFor.id && !d.receiptId)} onClose={() => setSignFor(null)} onSaved={() => toast.show('Assinatura registrada')} />}
+      {viewFor && <Receipts employee={viewFor} onClose={() => setViewFor(null)} />}
+      {toast.node}
     </Card>
   )
 }
@@ -233,67 +247,244 @@ function EpiForm({ epi, onClose }: { epi: EpiItem; onClose: () => void }) {
   )
 }
 
-function DeliveryForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
-  const { company } = useApp()
+type Line = { epiId: string; qty: number; reason: EpiDelivery['reason'] }
+
+function DeliveryForm({ onClose, onSaved }: { onClose: () => void; onSaved: (msg: string) => void }) {
+  const { company, user } = useApp()
   const byUnit = useUnitFilter()
   const employees = byUnit(useCollection('employees').items).filter((e) => e.status !== 'desligado').sort((a, b) => a.name.localeCompare(b.name))
   const epis = useCollection('epis').items.sort((a, b) => a.name.localeCompare(b.name))
+  const [mode, setMode] = useState<'individual' | 'coletiva'>('individual')
+  const geoNow = useGeo()
+  const [date, setDate] = useState(today())
+  const [err, setErr] = useState('')
+  const [saving, setSaving] = useState(false)
+  // individual
+  const [empId, setEmpId] = useState('')
+  const [lines, setLines] = useState<Line[]>([{ epiId: '', qty: 1, reason: 'troca' }])
+  const [signature, setSignature] = useState('')
+  const [photo, setPhoto] = useState('')
+  // coletiva
   const [empSel, setEmpSel] = useState<string[]>([])
   const [epiId, setEpiId] = useState('')
-  const [date, setDate] = useState(today())
   const [qty, setQty] = useState(1)
   const [reason, setReason] = useState<EpiDelivery['reason']>('troca')
-  const [err, setErr] = useState('')
   const epi = epis.find((e) => e.id === epiId)
 
-  const save = async () => {
+  const caCheck = (ids: string[]) => {
+    for (const id of ids) {
+      const e = epis.find((x) => x.id === id)
+      if (e?.caValidity && e.caValidity < date) return `O CA ${e.ca} (${e.name}) está vencido. Não entregue EPI com CA vencido.`
+    }
+    return ''
+  }
+
+  const saveIndividual = async () => {
+    const valid = lines.filter((l) => l.epiId && l.qty > 0)
+    if (!company || !empId || !valid.length) return setErr('Escolha o colaborador e pelo menos um EPI.')
+    const ca = caCheck(valid.map((l) => l.epiId))
+    if (ca) return setErr(ca)
+    if (!signature) return setErr('Peça para o colaborador assinar na tela antes de registrar.')
+    setSaving(true)
+    const receiptId = uid()
+    const items: EpiDelivery[] = valid.map((l) => {
+      const e = epis.find((x) => x.id === l.epiId)!
+      return { id: uid(), companyId: company.id, employeeId: empId, epiId: l.epiId, date, qty: l.qty, reason: l.reason, unitCost: e.unitCost, ca: e.ca, receiptId }
+    })
+    const geo = await geoNow()
+    const receipt: EpiReceipt = {
+      id: receiptId, companyId: company.id, employeeId: empId, date, signedAt: new Date().toISOString(), signature, photo: photo || undefined, geo,
+      deliveredBy: user?.email, device: navigator.userAgent.slice(0, 120), deliveryIds: items.map((d) => d.id),
+    }
+    await store.save('epiReceipts', receipt)
+    await store.saveMany('epiDeliveries', items)
+    for (const l of valid) {
+      const e = epis.find((x) => x.id === l.epiId)!
+      await store.save('epis', { ...e, stock: Math.max(0, e.stock - l.qty) })
+    }
+    onSaved(`Entrega de ${items.length} ${items.length === 1 ? 'item' : 'itens'} registrada com assinatura${photo ? ' e foto' : ''}`)
+    onClose()
+  }
+
+  const saveColetiva = async () => {
     if (!company || !epi || !empSel.length) return setErr('Escolha o EPI e pelo menos um colaborador.')
-    if (epi.caValidity && epi.caValidity < date) return setErr(`O CA ${epi.ca} está vencido. Não entregue EPI com CA vencido.`)
+    const ca = caCheck([epi.id])
+    if (ca) return setErr(ca)
+    setSaving(true)
     const items: EpiDelivery[] = empSel.map((employeeId) => ({ id: uid(), companyId: company.id, employeeId, epiId, date, qty, reason, unitCost: epi.unitCost, ca: epi.ca }))
     await store.saveMany('epiDeliveries', items)
     await store.save('epis', { ...epi, stock: Math.max(0, epi.stock - qty * empSel.length) })
+    onSaved('Entregas registradas. Colha as assinaturas em "Fichas NR-6".')
+    onClose()
+  }
+
+  const setLine = (i: number, patch: Partial<Line>) => setLines(lines.map((l, k) => (k === i ? { ...l, ...patch } : l)))
+  const total = lines.reduce((s, l) => s + (epis.find((e) => e.id === l.epiId)?.unitCost ?? 0) * l.qty, 0)
+
+  return (
+    <Modal title="Registrar entrega de EPI" onClose={onClose} wide>
+      <div className="mode-switch">
+        <button className={`btn ${mode === 'individual' ? 'primary' : 'ghost'}`} onClick={() => setMode('individual')}>Entrega com assinatura (1 colaborador)</button>
+        <button className={`btn ${mode === 'coletiva' ? 'primary' : 'ghost'}`} onClick={() => setMode('coletiva')}>Entrega coletiva (vários colaboradores)</button>
+      </div>
+      {mode === 'individual' ? (
+        <div className="form">
+          <Field label="Colaborador">
+            <select value={empId} onChange={(e) => setEmpId(e.target.value)}>
+              <option value="">Selecione…</option>
+              {employees.map((e) => <option key={e.id} value={e.id}>{e.name} · {e.role}</option>)}
+            </select>
+          </Field>
+          <Field label="Data"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+          <div className="full">
+            <strong>EPIs entregues agora</strong>
+            <p className="muted small">Todos os itens desta lista ficam num único termo, com uma assinatura e uma foto.</p>
+            <div className="epi-lines">
+              {lines.map((l, i) => (
+                <div key={i} className="epi-line">
+                  <select value={l.epiId} onChange={(e) => setLine(i, { epiId: e.target.value })} aria-label="EPI">
+                    <option value="">EPI…</option>
+                    {epis.map((e) => <option key={e.id} value={e.id}>{e.name} · CA {e.ca ?? '—'} · estoque {e.stock}</option>)}
+                  </select>
+                  <input type="number" min={1} value={l.qty} onChange={(e) => setLine(i, { qty: Number(e.target.value) })} aria-label="Quantidade" />
+                  <select value={l.reason} onChange={(e) => setLine(i, { reason: e.target.value as EpiDelivery['reason'] })} aria-label="Motivo">
+                    <option value="admissao">Admissão</option><option value="troca">Troca</option><option value="perda">Perda</option><option value="dano">Dano</option><option value="outro">Outro</option>
+                  </select>
+                  <button type="button" className="btn ghost" onClick={() => setLines(lines.length > 1 ? lines.filter((_, k) => k !== i) : lines)} aria-label="Remover">✕</button>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="btn ghost" onClick={() => setLines([...lines, { epiId: '', qty: 1, reason: lines[lines.length - 1]?.reason ?? 'troca' }])}>+ Adicionar EPI</button>
+            {total > 0 && <span className="muted small"> Total: {fmtMoney(total)}</span>}
+          </div>
+          <div className="full">
+            <strong>Assinatura do colaborador</strong>
+            <p className="muted small">Ao assinar, o colaborador declara que recebeu os EPIs acima, foi orientado sobre uso, guarda e conservação (NR-6 e art. 158 da CLT).</p>
+            <SignaturePad onChange={setSignature} />
+          </div>
+          <div className="full">
+            <strong>Foto no ato da entrega</strong>
+            <p className="muted small">Uma foto do colaborador com os EPIs. Data, hora e localização são gravadas junto.</p>
+            <PhotoCapture value={photo} onChange={setPhoto} />
+          </div>
+        </div>
+      ) : (
+        <div className="form">
+          <Field label="EPI" full>
+            <select value={epiId} onChange={(e) => setEpiId(e.target.value)}>
+              <option value="">Selecione…</option>
+              {epis.map((e) => <option key={e.id} value={e.id}>{e.name} · CA {e.ca ?? '—'} · estoque {e.stock}</option>)}
+            </select>
+          </Field>
+          <Field label="Data"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+          <Field label="Quantidade por pessoa"><input type="number" min={1} value={qty} onChange={(e) => setQty(Number(e.target.value))} /></Field>
+          <Field label="Motivo">
+            <select value={reason} onChange={(e) => setReason(e.target.value as EpiDelivery['reason'])}>
+              <option value="admissao">Admissão</option><option value="troca">Troca</option><option value="perda">Perda</option><option value="dano">Dano</option><option value="outro">Outro</option>
+            </select>
+          </Field>
+          <div className="full">
+            <div className="row-between">
+              <strong>Colaboradores ({empSel.length})</strong>
+              <span>
+                <button type="button" className="btn ghost" onClick={() => setEmpSel(employees.map((e) => e.id))}>Todos</button>
+                <button type="button" className="btn ghost" onClick={() => setEmpSel([])}>Limpar</button>
+              </span>
+            </div>
+            <div className="checks">
+              {employees.map((e) => (
+                <label key={e.id} className="check">
+                  <input type="checkbox" checked={empSel.includes(e.id)} onChange={() => setEmpSel(empSel.includes(e.id) ? empSel.filter((x) => x !== e.id) : [...empSel, e.id])} /> {e.name}
+                </label>
+              ))}
+            </div>
+          </div>
+          {epi && empSel.length > 0 && <p className="full muted">Total: {qty * empSel.length} un. · {fmtMoney((epi.unitCost ?? 0) * qty * empSel.length)} · estoque após: {Math.max(0, epi.stock - qty * empSel.length)}</p>}
+          <p className="full muted small">As entregas coletivas ficam como "assinatura pendente". Depois, em Fichas NR-6, cada colaborador assina uma vez para todos os itens pendentes.</p>
+        </div>
+      )}
+      {err && <div className="error">{err}</div>}
+      <div className="modal-foot">
+        <span className="spacer" />
+        <button className="btn primary" disabled={saving} onClick={mode === 'individual' ? saveIndividual : saveColetiva}>{saving ? 'Salvando…' : 'Registrar'}</button>
+      </div>
+    </Modal>
+  )
+}
+
+/** Colhe uma assinatura (e foto) para todas as entregas pendentes de um colaborador */
+function SignPending({ employee, pending, onClose, onSaved }: { employee: Employee; pending: EpiDelivery[]; onClose: () => void; onSaved: () => void }) {
+  const { company, user } = useApp()
+  const epis = useCollection('epis').items
+  const [signature, setSignature] = useState('')
+  const [photo, setPhoto] = useState('')
+  const [err, setErr] = useState('')
+  const [saving, setSaving] = useState(false)
+  const geoNow = useGeo()
+  const save = async () => {
+    if (!company) return
+    if (!signature) return setErr('Peça para o colaborador assinar na tela.')
+    setSaving(true)
+    const receiptId = uid()
+    const geo = await geoNow()
+    await store.save('epiReceipts', {
+      id: receiptId, companyId: company.id, employeeId: employee.id, date: today(), signedAt: new Date().toISOString(), signature, photo: photo || undefined, geo,
+      deliveredBy: user?.email, device: navigator.userAgent.slice(0, 120), deliveryIds: pending.map((d) => d.id),
+    })
+    await store.saveMany('epiDeliveries', pending.map((d) => ({ ...d, receiptId })))
     onSaved()
     onClose()
   }
   return (
-    <Modal title="Registrar entrega de EPI" onClose={onClose} wide>
-      <div className="form">
-        <Field label="EPI" full>
-          <select value={epiId} onChange={(e) => setEpiId(e.target.value)}>
-            <option value="">Selecione…</option>
-            {epis.map((e) => <option key={e.id} value={e.id}>{e.name} · CA {e.ca ?? '—'} · estoque {e.stock}</option>)}
-          </select>
-        </Field>
-        <Field label="Data"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
-        <Field label="Quantidade por pessoa"><input type="number" min={1} value={qty} onChange={(e) => setQty(Number(e.target.value))} /></Field>
-        <Field label="Motivo">
-          <select value={reason} onChange={(e) => setReason(e.target.value as EpiDelivery['reason'])}>
-            <option value="admissao">Admissão</option><option value="troca">Troca</option><option value="perda">Perda</option><option value="dano">Dano</option><option value="outro">Outro</option>
-          </select>
-        </Field>
-        <div className="full">
-          <div className="row-between">
-            <strong>Colaboradores ({empSel.length})</strong>
-            <span>
-              <button type="button" className="btn ghost" onClick={() => setEmpSel(employees.map((e) => e.id))}>Todos</button>
-              <button type="button" className="btn ghost" onClick={() => setEmpSel([])}>Limpar</button>
-            </span>
-          </div>
-          <div className="checks">
-            {employees.map((e) => (
-              <label key={e.id} className="check">
-                <input type="checkbox" checked={empSel.includes(e.id)} onChange={() => setEmpSel(empSel.includes(e.id) ? empSel.filter((x) => x !== e.id) : [...empSel, e.id])} /> {e.name}
-              </label>
-            ))}
-          </div>
-        </div>
-        {epi && empSel.length > 0 && <p className="full muted">Total: {qty * empSel.length} un. · {fmtMoney((epi.unitCost ?? 0) * qty * empSel.length)} · estoque após: {Math.max(0, epi.stock - qty * empSel.length)}</p>}
-        {err && <div className="error full">{err}</div>}
-      </div>
+    <Modal title={`Assinatura de ${employee.name}`} onClose={onClose} wide>
+      <table className="table">
+        <thead><tr><th>Data</th><th>EPI</th><th>CA</th><th>Qtd</th></tr></thead>
+        <tbody>
+          {pending.map((d) => <tr key={d.id}><td>{fmtDate(d.date)}</td><td>{epis.find((e) => e.id === d.epiId)?.name ?? '—'}</td><td>{d.ca ?? '—'}</td><td>{d.qty}</td></tr>)}
+        </tbody>
+      </table>
+      <p className="muted small">Declaro que recebi gratuitamente os EPIs acima, fui orientado(a) sobre uso, guarda e conservação, conforme a NR-6 e o art. 158 da CLT.</p>
+      <SignaturePad onChange={setSignature} />
+      <div style={{ marginTop: 12 }}><PhotoCapture value={photo} onChange={setPhoto} /></div>
+      {err && <div className="error">{err}</div>}
       <div className="modal-foot">
         <span className="spacer" />
-        <button className="btn primary" onClick={save}>Registrar</button>
+        <button className="btn primary" disabled={saving} onClick={save}>{saving ? 'Salvando…' : `Assinar ${pending.length} ${pending.length === 1 ? 'item' : 'itens'}`}</button>
       </div>
+    </Modal>
+  )
+}
+
+/** Termos assinados de um colaborador: foto, assinatura, data, hora e local */
+function Receipts({ employee, onClose }: { employee: Employee; onClose: () => void }) {
+  const receipts = useCollection('epiReceipts').items.filter((r) => r.employeeId === employee.id).sort((a, b) => b.signedAt.localeCompare(a.signedAt))
+  const deliveries = useCollection('epiDeliveries').items
+  const epis = useCollection('epis').items
+  return (
+    <Modal title={`Comprovantes de entrega · ${employee.name}`} onClose={onClose} wide>
+      {receipts.length === 0 ? (
+        <Empty>Nenhum termo assinado ainda.</Empty>
+      ) : (
+        receipts.map((r) => (
+          <div key={r.id} className="receipt">
+            {r.photo ? <img src={r.photo} alt="Foto da entrega" /> : <div className="photo-empty" style={{ width: 72, height: 72 }}>sem foto</div>}
+            <img className="sig" src={r.signature} alt="Assinatura" />
+            <div>
+              <strong>{new Date(r.signedAt).toLocaleString('pt-BR')}</strong>
+              <div className="muted small">
+                {r.geo ? <a href={`https://maps.google.com/?q=${r.geo.lat},${r.geo.lng}`} target="_blank" rel="noreferrer">Local: {r.geo.lat}, {r.geo.lng}{r.geo.acc ? ` (±${r.geo.acc} m)` : ''}</a> : 'Localização não disponível'}
+                {r.deliveredBy && <> · entregue por {r.deliveredBy}</>}
+              </div>
+              <ul className="small">
+                {r.deliveryIds.map((id) => {
+                  const d = deliveries.find((x) => x.id === id)
+                  return d ? <li key={id}>{d.qty}× {epis.find((e) => e.id === d.epiId)?.name ?? '—'} · CA {d.ca ?? '—'}</li> : null
+                })}
+              </ul>
+            </div>
+          </div>
+        ))
+      )}
     </Modal>
   )
 }
