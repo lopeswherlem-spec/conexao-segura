@@ -11,6 +11,8 @@ import Colaboradores from './pages/Colaboradores'
 import Ocorrencias from './pages/Ocorrencias'
 import Admin from './pages/Admin'
 import Placar from './pages/Placar'
+import Beneficios from './pages/Beneficios'
+import Fap from './pages/Fap'
 
 const NAV: { group: string; items: { to: string; label: string; icon: string }[] }[] = [
   { group: 'Visão geral', items: [{ to: '/', label: 'Painel', icon: '◫' }, { to: '/placar', label: 'Placar (modo TV)', icon: '🏆' }] },
@@ -19,7 +21,8 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
     items: [
       { to: '/efetivo', label: 'Efetivo diário', icon: '👷' },
       { to: '/dds', label: 'DDS', icon: '🗣️' },
-      { to: '/ocorrencias', label: 'Ocorrências e desvios', icon: '⚠️' },
+      { to: '/ocorrencias', label: 'Ocorrências', icon: '🚨' },
+      { to: '/desvios', label: 'Desvios e incidentes', icon: '⚠️' },
     ],
   },
   {
@@ -27,6 +30,13 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
     items: [
       { to: '/epi', label: 'EPI', icon: '🦺' },
       { to: '/colaboradores', label: 'Colaboradores', icon: '▦' },
+    ],
+  },
+  {
+    group: 'Inteligência previdenciária',
+    items: [
+      { to: '/afastados', label: 'Afastados e contestação', icon: '⚖️' },
+      { to: '/fap', label: 'FAP · projeção', icon: '📈' },
     ],
   },
   { group: 'Plataforma', items: [{ to: '/admin', label: 'Administração', icon: '⚙' }] },
@@ -94,7 +104,10 @@ function Shell() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/efetivo" element={<Efetivo />} />
             <Route path="/dds" element={<DdsPage />} />
-            <Route path="/ocorrencias" element={<Ocorrencias />} />
+            <Route path="/ocorrencias" element={<Ocorrencias mode="ocorrencias" />} />
+            <Route path="/desvios" element={<Ocorrencias mode="desvios" />} />
+            <Route path="/afastados" element={<Beneficios />} />
+            <Route path="/fap" element={<Fap />} />
             <Route path="/epi" element={<EpiPage />} />
             <Route path="/colaboradores" element={<Colaboradores />} />
             <Route path="/admin" element={<Admin />} />

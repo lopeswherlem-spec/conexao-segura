@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import type { Company, DDS, Employee, EpiDelivery, EpiItem, Unit } from './types'
+import type { Benefit, Company, DDS, Employee, EpiDelivery, EpiItem, Unit } from './types'
+import { CONTEST_STATUS_LABEL, ESPECIE_LABEL, ESPECIE_SHORT, TIMELINE_LABEL } from './fap'
 import { fmtDate, MONTHS } from './util'
 import { DDS_THEMES } from './ddsThemes'
 
@@ -122,4 +123,73 @@ export function ddsMensalPdf(company: Company, unit: Unit, year: number, month: 
   }
   footer(doc)
   doc.save(`dds-${unit.name.replace(/\W+/g, '-').toLowerCase()}-${year}-${String(month + 1).padStart(2, '0')}.pdf`)
+}
+
+/** Dossiê de um benefício: dados, linha do tempo, prazos, parecer e impacto no FAP */
+export function dossiePdf(
+  company: Company,
+  b: Benefit,
+  impacto: { vigencia: number; fapCom: number; fapSem: number; economia?: number }[],
+  prazos: { label: string; date: string; done: boolean }[],
+  chance: { pct: number; label: string },
+) {
+  const doc = new jsPDF()
+  header(doc, 'Dossiê de benefício e contestação', company, `Gerado em ${fmtDate(new Date().toISOString())}`)
+  autoTable(doc, {
+    startY: 28,
+    theme: 'plain',
+    styles: { fontSize: 10, cellPadding: 1 },
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 50 } },
+    body: [
+      ['Colaborador', b.employeeName],
+      ['Espécie atual', ESPECIE_LABEL[b.especie]],
+      ['Espécie pedida / original', b.especieOriginal ? ESPECIE_LABEL[b.especieOriginal] : '—'],
+      ['NB / CID', `${b.nb ?? '—'} / ${b.cid ?? '—'}`],
+      ['Início (DIB) / Despacho (DDB)', `${fmtDate(b.dib)} / ${fmtDate(b.ddb)}`],
+      ['Cessação / retorno previsto', `${fmtDate(b.dcb)} / ${fmtDate(b.retornoPrevisto)}`],
+      ['Nexo pelo NTEP', b.ntep ? 'Sim' : 'Não'],
+      ['Situação da contestação', CONTEST_STATUS_LABEL[b.contestStatus]],
+      ['Parecer (indicador)', `${chance.label} · ${chance.pct}% dos elementos favoráveis`],
+    ],
+  })
+  const tl = [...b.timeline].sort((x, y) => x.date.localeCompare(y.date))
+  autoTable(doc, {
+    // @ts-expect-error plugin
+    startY: doc.lastAutoTable.finalY + 6,
+    head: [['Data', 'Evento', 'Detalhes', 'Responsável', 'Protocolo']],
+    body: tl.length
+      ? tl.map((e) => [
+          fmtDate(e.date),
+          TIMELINE_LABEL[e.kind] + (e.kind === 'alteracao_especie' && e.toEspecie ? ` (${e.fromEspecie ? ESPECIE_SHORT[e.fromEspecie] : '?'} → ${ESPECIE_SHORT[e.toEspecie]})` : '') + (e.outcome ? ` – ${e.outcome}` : ''),
+          [e.description, e.documents && `Docs: ${e.documents}`].filter(Boolean).join('\n'),
+          e.responsible ?? '',
+          e.protocol ?? '',
+        ])
+      : [['—', 'Nenhum evento registrado', '', '', '']],
+    headStyles: { fillColor: GREEN },
+    styles: { fontSize: 9 },
+    columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 42 } },
+  })
+  const body: string[][] = []
+  for (const p of prazos) body.push([p.label, fmtDate(p.date), p.done ? 'Cumprido' : 'Em aberto'])
+  if (body.length)
+    autoTable(doc, {
+      // @ts-expect-error plugin
+      startY: doc.lastAutoTable.finalY + 6,
+      head: [['Prazo', 'Data limite', 'Situação']],
+      body,
+      headStyles: { fillColor: GREEN },
+      styles: { fontSize: 9 },
+    })
+  if (impacto.length)
+    autoTable(doc, {
+      // @ts-expect-error plugin
+      startY: doc.lastAutoTable.finalY + 6,
+      head: [['Vigência FAP', 'FAP com o benefício', 'FAP sem o benefício', 'RAT a mais (estimado)']],
+      body: impacto.map((i) => [String(i.vigencia), i.fapCom.toFixed(4), i.fapSem.toFixed(4), i.economia !== undefined ? i.economia.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : '—']),
+      headStyles: { fillColor: GREEN },
+      styles: { fontSize: 9 },
+    })
+  footer(doc)
+  doc.save(`dossie-${b.employeeName.replace(/\W+/g, '-').toLowerCase()}-${b.nb ?? b.dib}.pdf`)
 }

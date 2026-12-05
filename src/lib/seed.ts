@@ -1,4 +1,4 @@
-import type { Company, DDS, Employee, EpiDelivery, EpiItem, Headcount, Occurrence, Unit } from './types'
+import type { Benefit, Company, DDS, Employee, EpiDelivery, EpiItem, FapOfficial, FapYear, Headcount, Occurrence, Unit } from './types'
 import { addDays, today } from './util'
 import { DDS_THEMES } from './ddsThemes'
 
@@ -33,8 +33,13 @@ export function seedDemo() {
   }
   const occurrences: Occurrence[] = [
     { id: 'o1', companyId, unitId: 'u1', date: addDays(t, -187), type: 'acidente_cpt', employeeId: 'e6', description: 'Corte na perna durante traçamento com motosserra.', action: 'Reciclagem de operação de motosserra e troca de calças de proteção.' },
-    { id: 'o2', companyId, unitId: 'u1', date: addDays(t, -40), type: 'acidente_spt', employeeId: 'e3', description: 'Entorse de tornozelo em terreno irregular.' },
+    { id: 'o2', companyId, unitId: 'u1', date: addDays(t, -40), type: 'acidente_spt', employeeId: 'e3', involved: [{ kind: 'proprio', employeeId: 'e3', name: '', injury: 'Entorse de tornozelo' }], description: 'Entorse de tornozelo em terreno irregular.' },
+    { id: 'o11', companyId, unitId: 'u1', date: addDays(t, -2), type: 'desvio', description: 'Operador sem viseira durante traçamento.' },
+    { id: 'o12', companyId, unitId: 'u1', date: addDays(t, -6), type: 'quase_acidente', description: 'Trator deslizou em rampa molhada, sem contato com pessoas.' },
     { id: 'o3', companyId, unitId: 'u1', date: addDays(t, -20), type: 'quase_acidente', description: 'Galho caiu próximo ao ajudante durante derrubada.' },
+    { id: 'o8', companyId, unitId: 'u1', date: addDays(t, -33), time: '16:40', type: 'acidente_spt', location: 'Estrada vicinal de acesso à Frente Norte', description: 'Caminhão de baldeio atingiu motociclista morador da região na saída do talhão. Motorista terceirizado e motociclista com escoriações.', action: 'Sinalização de saída de veículos e vigia na estrada nos horários de pico.', involved: [ { kind: 'terceiro', name: 'Roberto Lima', company: 'Transportes Demo Ltda', injury: 'Escoriações no braço' }, { kind: 'comunidade', name: 'Morador da região (motociclista)', injury: 'Escoriações e fratura no punho' } ] },
+    { id: 'o9', companyId, unitId: 'u2', date: addDays(t, -15), type: 'ambiental', location: 'Área de preparo de calda', description: 'Vazamento de cerca de 20 litros de óleo hidráulico no solo.', action: 'Contenção com kit de emergência e remoção do solo contaminado.' },
+    { id: 'o10', companyId, unitId: 'u1', date: addDays(t, -8), type: 'patrimonial', description: 'Tombamento de carreta florestal em curva, sem vítimas.', action: 'Revisão do plano de rotas.' },
     { id: 'o4', companyId, unitId: 'u1', date: addDays(t, -12), type: 'desvio', description: 'Ajudante sem perneira na roçada.' },
     { id: 'o5', companyId, unitId: 'u1', date: addDays(t, -9), type: 'desvio', description: 'Abastecimento de motosserra com motor quente.' },
     { id: 'o6', companyId, unitId: 'u2', date: addDays(t, -5), type: 'primeiros_socorros', description: 'Pequeno corte na mão com tesoura de poda.' },
@@ -74,5 +79,48 @@ export function seedDemo() {
       headcounts.push({ id: `hc-${u.id}-${back}`, companyId, unitId: u.id, date: addDays(t, -back), entries: ent })
     }
   }
-  return { companies, units, employees, occurrences, epis, epiDeliveries, dds, headcounts }
+  // nome real do colaborador no envolvido legado
+  for (const o of occurrences) for (const i of o.involved ?? []) if (i.employeeId) i.name = employees.find((e) => e.id === i.employeeId)?.name ?? ''
+
+  const y = Number(t.slice(0, 4))
+  const fapYears: FapYear[] = [y - 3, y - 2, y - 1, y, y + 1].map((yr, i) => ({
+    id: `fy${yr}`,
+    companyId,
+    year: yr,
+    vinculos: 180 + i * 10,
+    folha: (180 + i * 10) * 12 * 3100,
+    vinculosInicio: 175 + i * 10,
+    admissoes: 60 + i * 8,
+    rescisoes: 52 + i * 6,
+  }))
+  const fapOfficial: FapOfficial[] = [{ id: 'fo1', companyId, vigencia: y, fap: 0.8231, freqIdx: 11.1111, freqPct: 38.5, gravIdx: 1.6667, gravPct: 40.2, custoIdx: 0.9876, custoPct: 35.1 }]
+  const nm = (id: string) => employees.find((e) => e.id === id)?.name ?? ''
+  const benefits: Benefit[] = [
+    {
+      id: 'b1', companyId, unitId: 'u1', employeeId: 'e6', employeeName: nm('e6'), nb: '6123456789', especie: '91', cid: 'S81.8', dib: addDays(t, -170), ddb: addDays(t, -160), retornoPrevisto: addDays(t, 10), rmi: 2450, contestStatus: 'nao_contestar',
+      timeline: [
+        { id: 't1', date: addDays(t, -187), kind: 'concessao', description: 'CAT emitida pela empresa no dia do acidente (corte com motosserra).', responsible: 'SESMT' },
+        { id: 't2', date: addDays(t, -160), kind: 'ciencia_empresa', description: 'Concessão do B91 vista no eSocial.', responsible: 'RH' },
+        { id: 't3', date: addDays(t, -158), kind: 'retorno_juridico', description: 'Acidente típico com CAT: nexo reconhecido, não há base para contestar.', responsible: 'Jurídico' },
+      ],
+    },
+    {
+      id: 'b2', companyId, unitId: 'u1', employeeId: 'e11', employeeName: nm('e11'), nb: '6198765432', especie: '91', especieOriginal: '31', cid: 'M54.5', dib: addDays(t, -25), ddb: addDays(t, -12), retornoPrevisto: addDays(t, 35), rmi: 2100, ntep: true, contestStatus: 'com_juridico',
+      checklist: { nexo_so_epidemiologico: true, aso_sem_queixa: true, epi_treinamento: true, fora_empresa: true },
+      timeline: [
+        { id: 't4', date: addDays(t, -25), kind: 'concessao', description: 'Afastamento pedido como B31 (lombalgia).' },
+        { id: 't5', date: addDays(t, -12), kind: 'alteracao_especie', fromEspecie: '31', toEspecie: '91', description: 'INSS aplicou o NTEP (CID M54.5 × CNAE 0210-1/07) e converteu para B91.' },
+        { id: 't6', date: addDays(t, -9), kind: 'ciencia_empresa', description: 'Empresa soube pela consulta no Meu INSS Empregador.', responsible: 'Ana (RH)' },
+        { id: 't7', date: addDays(t, -8), kind: 'envio_juridico', description: 'Enviado com ASOs, PGR, fichas de EPI e treinamentos.', responsible: 'Técnico de Segurança', documents: 'ASOs.pdf, PGR.pdf, fichas EPI.pdf' },
+      ],
+    },
+    {
+      id: 'b3', companyId, unitId: 'u2', employeeId: 'e18', employeeName: nm('e18'), nb: '6011122233', especie: '94', cid: 'S62.6', dib: `${y - 1}-03-10`, ddb: `${y - 1}-03-22`, rmi: 760, duracaoMeses: 300, contestStatus: 'nao_avaliado',
+      timeline: [{ id: 't8', date: `${y - 1}-03-25`, kind: 'ciencia_empresa', description: 'Auxílio-acidente concedido após consolidação de fratura no dedo.' }],
+    },
+    {
+      id: 'b4', companyId, unitId: 'u1', employeeId: 'e2', employeeName: nm('e2'), nb: '6055544433', especie: '31', cid: 'J11', dib: addDays(t, -6), retornoPrevisto: addDays(t, 4), rmi: 1900, contestStatus: 'nao_avaliado', timeline: [],
+    },
+  ]
+  return { companies, units, employees, occurrences, epis, epiDeliveries, dds, headcounts, benefits, fapYears, fapOfficial }
 }

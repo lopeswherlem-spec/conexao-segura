@@ -59,10 +59,10 @@ const write = (k: string, v: unknown) => storage.set(LS + k, JSON.stringify(v))
 
 class LocalStore implements DataStore {
   constructor() {
-    if (!storage.get(LS + 'seeded')) {
+    if (!storage.get(LS + 'seeded-v2')) {
       const data = seedDemo()
       for (const [k, v] of Object.entries(data)) write(k, v)
-      storage.set(LS + 'seeded', '1')
+      storage.set(LS + 'seeded-v2', '1')
     }
   }
   async currentUser() {

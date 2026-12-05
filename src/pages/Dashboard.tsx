@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useApp, useCollection, useUnitFilter } from '../lib/app'
-import { epiAlerts, headcountSummary, OCCURRENCE_LABEL, pyramid, scoreboard } from '../lib/rules'
+import { epiAlerts, headcountSummary, OCCURRENCE_LABEL, occurrenceTone, pyramid, scoreboard } from '../lib/rules'
 import { daysBetween, fmtDate, today } from '../lib/util'
 import { Badge, Card, Empty, Page, Stat } from '../components/ui'
 
@@ -21,7 +21,6 @@ export default function Dashboard() {
   const alerts = epiAlerts(epis, deliveries.filter((d) => empIds.has(d.employeeId)), employees)
   const last30 = occurrences.filter((o) => daysBetween(o.date, t) <= 30)
   const pyr = pyramid(occurrences.filter((o) => daysBetween(o.date, t) <= 365))
-  const maxPyr = Math.max(1, ...pyr.map((p) => p.value))
   const ddsMonth = dds.filter((d) => d.date.slice(0, 7) === t.slice(0, 7))
   const latestHc = [...headcounts].sort((a, b) => b.date.localeCompare(a.date))
   const lastDate = latestHc[0]?.date
@@ -64,18 +63,18 @@ export default function Dashboard() {
             </ul>
           )}
         </Card>
-        <Card title="Pirâmide de segurança (12 meses)" actions={<Link className="btn ghost" to="/ocorrencias">Registrar</Link>}>
+        <Card title="Pirâmide de segurança (12 meses)" actions={<Link className="btn ghost" to="/desvios">Registrar desvio</Link>}>
           <div className="pyramid">
             {pyr.map((p, i) => (
               <div key={p.label} className="pyr-row">
-                <div className={`pyr-bar l${i}`} style={{ width: `${30 + (70 * p.value) / maxPyr}%` }}>
+                <div className={`pyr-bar l${i}`} style={{ width: `${30 + i * 32}%` }}>
                   <strong>{p.value}</strong>
                 </div>
-                <span>{p.label}</span>
+                <span>{p.label}{p.detail && <small className="muted"><br />{p.detail}</small>}</span>
               </div>
             ))}
           </div>
-          <p className="muted small">Quanto mais larga a base (desvios e quase acidentes registrados), mais chance de agir antes do acidente.</p>
+          <p className="muted small">Tratar a base (simples atendimentos, incidentes e desvios) é o que evita o acidente grave no topo.</p>
         </Card>
       </div>
 
@@ -91,7 +90,7 @@ export default function Dashboard() {
               {[...last30].sort((a, b) => b.date.localeCompare(a.date)).map((o) => (
                 <tr key={o.id}>
                   <td>{fmtDate(o.date)}</td>
-                  <td><Badge tone={o.type.startsWith('acidente') ? 'bad' : o.type === 'desvio' ? 'warn' : 'info'}>{OCCURRENCE_LABEL[o.type]}</Badge></td>
+                  <td><Badge tone={occurrenceTone(o.type)}>{OCCURRENCE_LABEL[o.type]}</Badge></td>
                   <td>{o.description}</td>
                 </tr>
               ))}

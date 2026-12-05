@@ -1,4 +1,5 @@
 import type {
+  InvolvedKind,
   AttendanceStatus,
   Employee,
   EpiDelivery,
@@ -13,9 +14,26 @@ import { addDays, daysBetween, fmtDate, parseDate, today, WEEKDAYS } from './uti
 export const OCCURRENCE_LABEL: Record<OccurrenceType, string> = {
   acidente_cpt: 'Acidente com afastamento',
   acidente_spt: 'Acidente sem afastamento',
-  primeiros_socorros: 'Primeiros socorros',
-  quase_acidente: 'Quase acidente',
-  desvio: 'Desvio / ato inseguro',
+  primeiros_socorros: 'Acidente com simples atendimento',
+  ambiental: 'Ocorrência ambiental',
+  patrimonial: 'Ocorrência patrimonial',
+  quase_acidente: 'Incidente (quase acidente)',
+  desvio: 'Desvio',
+}
+
+/** Ocorrências: algo aconteceu (pessoas, meio ambiente ou patrimônio). */
+export const OCORRENCIA_TYPES: OccurrenceType[] = ['acidente_cpt', 'acidente_spt', 'primeiros_socorros', 'ambiental', 'patrimonial']
+/** Desvios e incidentes: sinais de alerta antes do acidente. */
+export const DESVIO_TYPES: OccurrenceType[] = ['desvio', 'quase_acidente']
+
+export const INVOLVED_LABEL: Record<InvolvedKind, string> = {
+  proprio: 'Colaborador próprio',
+  terceiro: 'Terceiro / prestador',
+  comunidade: 'Comunidade / entorno',
+}
+
+export function occurrenceTone(t: OccurrenceType): 'bad' | 'warn' | 'info' {
+  return t.startsWith('acidente') ? 'bad' : t === 'desvio' || t === 'quase_acidente' ? 'warn' : 'info'
 }
 
 export const ATTENDANCE_LABEL: Record<AttendanceStatus, string> = {
@@ -57,13 +75,14 @@ export function scoreboard(unit: Unit | undefined, occurrences: Occurrence[], re
 // ---------------------------------------------------------------- Pirâmide de segurança
 export function pyramid(occurrences: Occurrence[]) {
   const count = (t: OccurrenceType) => occurrences.filter((o) => o.type === t).length
+  const sa = count('primeiros_socorros')
+  const inc = count('quase_acidente')
+  const dev = count('desvio')
   return [
     { label: 'Acidentes com afastamento', value: count('acidente_cpt') },
     { label: 'Acidentes sem afastamento', value: count('acidente_spt') },
-    { label: 'Primeiros socorros', value: count('primeiros_socorros') },
-    { label: 'Quase acidentes', value: count('quase_acidente') },
-    { label: 'Desvios', value: count('desvio') },
-  ]
+    { label: 'Base: simples atendimento + incidente + desvio', value: sa + inc + dev, detail: `${sa} simples atendimentos · ${inc} incidentes · ${dev} desvios` },
+  ] as { label: string; value: number; detail?: string }[]
 }
 
 // ---------------------------------------------------------------- Efetivo

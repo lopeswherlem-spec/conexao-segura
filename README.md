@@ -11,7 +11,10 @@ Gestão inteligente de Saúde e Segurança do Trabalho (SST): efetivo diário co
 | Efetivo diário | Chamada por equipe (presente, falta, atestado, férias, afastado, folga) e mensagem pronta para o grupo do WhatsApp |
 | DDS | 37 temas prontos por NR (NR-01, 06, 10, 11, 12, 15, 17, 18, 20, 23, 26, 31, 33, 35), lista de presença e PDF mensal com folha de assinaturas |
 | EPI | Catálogo com CA e validade, troca prevista por colaborador, estoque mínimo, custos por mês e por EPI, ficha de entrega NR-6 em PDF, bloqueio de entrega com CA vencido |
-| Ocorrências | Acidentes (zeram o placar), primeiros socorros, quase acidentes e desvios |
+| Ocorrências | Acidente com afastamento (zera o placar), sem afastamento, simples atendimento, ambiental e patrimonial, com envolvidos próprios, terceiros e comunidade |
+| Desvios e incidentes | Desvios e incidentes (quase acidentes). Pirâmide: topo com afastamento, meio sem afastamento, base = simples atendimento + incidente + desvio |
+| Afastados e contestação | Benefícios B91, B92, B93, B94, B31, CAT de óbito; linha do tempo (ciência da empresa, jurídico, protocolo no INSS, decisão, recurso); prazos de contestação do NTEP e recurso; parecer de chance; impacto em reais no FAP; dossiê em PDF |
+| FAP · projeção | Projeção das 3 próximas vigências (Resolução CNPS 1.347/2021): frequência, gravidade, custo, vínculos, massa salarial, rotatividade, travas por óbito/invalidez e por rotatividade, RAT ajustado e custo em reais |
 | Colaboradores | Cadastro, cadastro rápido colando lista ou importando planilha |
 | Administração | Várias empresas e unidades, backup e restauração |
 
@@ -45,4 +48,4 @@ Os dados de cada empresa ficam isolados por regras de acesso no banco (Row Level
 
 ## Próximas fases
 
-FAP com projeção de 2 anos (B91, B92, B93, B94, custo, vínculos, rotatividade, travas), contestação de NTEP e do FAP com linha do tempo, afastados e INSS, CIPA e CIPATR com estabilidade, extintores, APR, alojamento, contatos.
+CIPA e CIPATR com estabilidade, extintores, APR, alojamento, contatos, convites de usuários por empresa.
