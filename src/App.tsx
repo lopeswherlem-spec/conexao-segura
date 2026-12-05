@@ -1,3 +1,4 @@
+import { Logo } from './components/Logo'
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
@@ -104,10 +105,7 @@ function Shell() {
     <div className={`shell ${open ? 'nav-open' : ''}`}>
       <aside className="sidebar" onClick={() => setOpen(false)}>
         <div className="brand">
-          <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden>
-            <path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="#fff" />
-            <path d="m10 16 4 4 8-9" stroke="#0f5132" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Logo size={30} light />
           <div>
             <strong>Conexão Segura</strong>
             <span>Gestão inteligente de SST</span>

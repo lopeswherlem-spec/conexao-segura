@@ -1,3 +1,4 @@
+import { Logo } from '../components/Logo'
 import { useState } from 'react'
 import { isDemo, store } from '../lib/store'
 
@@ -31,10 +32,7 @@ export default function Login() {
     <div className="login">
       <form className="login-card" onSubmit={submit}>
         <div className="login-brand">
-          <svg viewBox="0 0 32 32" width="44" height="44" aria-hidden>
-            <path d="M16 2 4 7v8c0 7.5 5.1 13.4 12 15 6.9-1.6 12-7.5 12-15V7z" fill="#0f5132" />
-            <path d="m10 16 4 4 8-9" stroke="#fff" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <Logo size={48} />
           <h1>Conexão Segura</h1>
           <p className="muted">Gestão inteligente de Saúde e Segurança do Trabalho</p>
         </div>
