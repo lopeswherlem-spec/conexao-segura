@@ -1,5 +1,7 @@
 import { HashRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { useState, useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { Link } from 'react-router-dom'
+import { ADVANCED_ROUTES, planById } from './lib/billing'
 import { AppProvider, useApp } from './lib/app'
 import { isDemo, store, subscribe, syncState } from './lib/store'
 import Login from './pages/Login'
@@ -24,6 +26,8 @@ import Permissoes from './pages/Permissoes'
 import Pendencias from './pages/Pendencias'
 import Investigacoes from './pages/Investigacoes'
 import Indicadores from './pages/Indicadores'
+import Assinatura from './pages/Assinatura'
+import Dono from './pages/Dono'
 import Relatorios from './pages/Relatorios'
 
 const NAV: { group: string; items: { to: string; label: string; icon: string }[] }[] = [
@@ -65,7 +69,7 @@ const NAV: { group: string; items: { to: string; label: string; icon: string }[]
       { to: '/fap', label: 'FAP · projeção', icon: '📈' },
     ],
   },
-  { group: 'Plataforma', items: [{ to: '/admin', label: 'Administração', icon: '⚙' }] },
+  { group: 'Plataforma', items: [{ to: '/admin', label: 'Empresa, unidades e usuários', icon: '⚙' }, { to: '/assinatura', label: 'Minha assinatura', icon: '💳' }] },
 ]
 
 function SyncBadge() {
@@ -80,7 +84,16 @@ function SyncBadge() {
 }
 
 function Shell() {
-  const { user, loading, companies, company, setCompanyId, units, unitId, setUnitId } = useApp()
+  const { user, loading, companies, company, setCompanyId, units, unitId, setUnitId, subscription, access: acc, platformAdmin } = useApp()
+  const [roModal, setRoModal] = useState(false)
+  useEffect(() => {
+    const on = () => setRoModal(true)
+    const onRej = (e: PromiseRejectionEvent) => { if ((e.reason as Error)?.name === 'ReadOnlyError') { e.preventDefault(); setRoModal(true) } }
+    window.addEventListener('cs:readonly', on)
+    window.addEventListener('unhandledrejection', onRej)
+    return () => { window.removeEventListener('cs:readonly', on); window.removeEventListener('unhandledrejection', onRej) }
+  }, [])
+  const advanced = planById(subscription?.plan).advanced || !subscription
   const [open, setOpen] = useState(false)
   const loc = useLocation()
   if (loading) return <div className="center muted">Carregando…</div>
@@ -107,8 +120,12 @@ function Shell() {
               <NavLink key={i.to} to={i.to} end={i.to === '/'} className="nav-item">
                 <span className="nav-icon">{i.icon}</span>
                 {i.label}
+                {!advanced && ADVANCED_ROUTES.includes(i.to) && <span className="nav-lock" title="Disponível no plano Profissional">🔒</span>}
               </NavLink>
             ))}
+            {g.group === 'Plataforma' && platformAdmin && (
+              <NavLink to="/dono" className="nav-item"><span className="nav-icon">👑</span>Painel do dono</NavLink>
+            )}
           </nav>
         ))}
         {isDemo && (
@@ -137,7 +154,20 @@ function Shell() {
           <span className="muted small hide-sm">{user.email}</span>
           <button className="btn ghost" onClick={() => store.signOut()}>Sair</button>
         </header>
+        {acc.message && (
+          <div className={`sub-banner top ${acc.mode}`}>
+            <span>{acc.message}</span>
+            <Link className="btn primary" to="/assinatura">{acc.mode === 'trial' ? 'Ver planos' : 'Assinar'}</Link>
+          </div>
+        )}
         <main>
+          {!advanced && ADVANCED_ROUTES.includes(loc.pathname) ? (
+            <div className="page"><div className="card upgrade">
+              <h2>🔒 Recurso do plano Profissional</h2>
+              <p>Projeção do FAP, afastados e contestação de NTEP, investigação de acidentes, taxas TF/TG e rotatividade fazem parte do plano Profissional ou superior.</p>
+              <Link className="btn primary" to="/assinatura">Ver planos</Link>
+            </div></div>
+          ) : (
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/efetivo" element={<Efetivo />} />
@@ -161,9 +191,25 @@ function Shell() {
             <Route path="/pendencias" element={<Pendencias />} />
             <Route path="/relatorios" element={<Relatorios />} />
             <Route path="/admin" element={<Admin />} />
+            <Route path="/assinatura" element={<Assinatura />} />
+            <Route path="/dono" element={<Dono />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
+          )}
         </main>
+        {roModal && (
+          <div className="modal-bg" onClick={() => setRoModal(false)}>
+            <div className="modal" onClick={(e) => e.stopPropagation()}>
+              <div className="modal-head"><h2>Modo consulta</h2></div>
+              <p>{acc.message || 'Sua assinatura não está ativa.'}</p>
+              <div className="modal-foot">
+                <button className="btn ghost" onClick={() => setRoModal(false)}>Fechar</button>
+                <span className="spacer" />
+                <Link className="btn primary" to="/assinatura" onClick={() => setRoModal(false)}>Ver planos</Link>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )

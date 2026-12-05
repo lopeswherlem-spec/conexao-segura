@@ -1,4 +1,6 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { limitsOf } from '../lib/billing'
+import type { CompanyUser } from '../lib/store'
 import { useApp } from '../lib/app'
 import { isDemo, resetDemo, store, uid } from '../lib/store'
 import { backupCompany, restoreCompany } from '../lib/exporter'
@@ -6,7 +8,7 @@ import type { Company, Unit } from '../lib/types'
 import { Card, Empty, Field, Page, useToast } from '../components/ui'
 
 export default function Admin({ firstRun }: { firstRun?: boolean }) {
-  const { company, units, setCompanyId } = useApp()
+  const { company, units, setCompanyId, subscription } = useApp()
   const toast = useToast()
   const [c, setC] = useState<Company>(company ?? { id: uid(), name: '' })
   const [newCompany, setNewCompany] = useState(!company)
@@ -26,6 +28,8 @@ export default function Admin({ firstRun }: { firstRun?: boolean }) {
   }
   const saveUnit = async () => {
     if (!unit?.name.trim()) return
+    const isNew = !units.some((u) => u.id === unit.id)
+    if (isNew && units.length >= limitsOf(subscription).units) return toast.show(`Seu plano permite ${limitsOf(subscription).units} unidade(s). Veja os planos em Minha assinatura.`)
     await store.save('units', unit)
     setUnit(null)
     toast.show('Unidade salva')
@@ -84,6 +88,8 @@ export default function Admin({ firstRun }: { firstRun?: boolean }) {
         )}
       </div>
 
+      {company && <Users companyId={company.id} />}
+
       {company && (
         <Card title="Backup e restauração">
           <p className="muted">Baixe uma cópia completa dos dados da empresa (colaboradores, efetivo, DDS, EPI, ocorrências) em um arquivo. Guarde em local seguro.</p>
@@ -112,5 +118,57 @@ export default function Admin({ firstRun }: { firstRun?: boolean }) {
       )}
       {toast.node}
     </Page>
+  )
+}
+
+const ROLE_LABEL: Record<CompanyUser['role'], string> = { admin: 'Administrador', gestor: 'Gestor', tecnico: 'Técnico', leitura: 'Somente leitura' }
+
+function Users({ companyId }: { companyId: string }) {
+  const { subscription } = useApp()
+  const [list, setList] = useState<CompanyUser[]>([])
+  const [email, setEmail] = useState('')
+  const [role, setRole] = useState<CompanyUser['role']>('tecnico')
+  const toast = useToast()
+  const load = () => store.companyUsers(companyId).then(setList, () => setList([]))
+  useEffect(() => {
+    load()
+  }, [companyId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const limit = limitsOf(subscription).users
+  const invite = async () => {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return toast.show('Digite um e-mail válido')
+    if (list.length >= limit) return toast.show(`Seu plano permite ${limit} usuários.`)
+    try {
+      await store.inviteUser(companyId, email, role)
+      setEmail('')
+      toast.show('Convite registrado. A pessoa só precisa criar a conta com este e-mail.')
+      load()
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Erro ao convidar')
+    }
+  }
+  return (
+    <Card title={`Usuários (${list.length}${limit < 1000 ? ` de ${limit}` : ''})`}>
+      <p className="muted small">Convide técnicos, gestores ou o jurídico. A pessoa cria a conta com o mesmo e-mail e já entra nesta empresa. Somente leitura serve para diretoria ou cliente acompanhar sem alterar nada.</p>
+      <table className="table">
+        <tbody>
+          {list.map((u) => (
+            <tr key={u.email}>
+              <td>{u.email}</td>
+              <td>{ROLE_LABEL[u.role]}</td>
+              <td>{u.pending ? <span className="badge warn">convite pendente</span> : <span className="badge good">ativo</span>}</td>
+              <td>{u.role !== 'admin' && <button className="btn ghost" onClick={async () => { await store.removeUser(companyId, u.email); load() }}>Remover</button>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="invite-row">
+        <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@empresa.com" aria-label="E-mail" />
+        <select value={role} onChange={(e) => setRole(e.target.value as CompanyUser['role'])} aria-label="Perfil">
+          {Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+        <button className="btn primary" onClick={invite}>Convidar</button>
+      </div>
+      {toast.node}
+    </Card>
   )
 }

@@ -47,12 +47,13 @@ export default function Login() {
           <span>Senha</span>
           <input type="password" required minLength={isDemo ? 1 : 6} value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} />
         </label>
+        {!isDemo && mode === 'up' && <div className="note">7 dias grátis com todos os recursos do plano Profissional. Sem cartão.</div>}
         {err && <div className="error">{err}</div>}
         {info && <div className="note">{info}</div>}
         <button className="btn primary full" disabled={busy}>{mode === 'in' ? 'Entrar' : 'Criar conta'}</button>
         {!isDemo && (
           <button type="button" className="btn link" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
-            {mode === 'in' ? 'Criar uma conta' : 'Já tenho conta'}
+            {mode === 'in' ? 'Criar conta e testar 7 dias grátis' : 'Já tenho conta'}
           </button>
         )}
       </form>

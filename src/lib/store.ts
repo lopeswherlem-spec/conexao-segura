@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { CollectionName, Collections, Company, ID } from './types'
 import { seedDemo } from './seed'
+import type { PlanId, Subscription } from './billing'
+import { addDays, today } from './util'
 import { storage } from './safeStorage'
 
 /**
@@ -46,6 +48,55 @@ export interface DataStore {
   remove(name: CollectionName, id: ID): Promise<void>
   /** envia agora o que ficou na fila offline (só no modo nuvem) */
   flush?(): Promise<void>
+  getSubscription(companyId: ID): Promise<Subscription | null>
+  isPlatformAdmin(): Promise<boolean>
+  adminAccounts(): Promise<Account[]>
+  adminSetSubscription(a: Account): Promise<void>
+  companyUsers(companyId: ID): Promise<CompanyUser[]>
+  inviteUser(companyId: ID, email: string, role: CompanyUser['role']): Promise<void>
+  removeUser(companyId: ID, email: string): Promise<void>
+}
+
+export interface Account {
+  userId: string
+  email: string
+  plan: PlanId
+  status: Subscription['status']
+  trialEnds: string
+  paidUntil?: string
+  extraUnits: number
+  extraCompanies: number
+  notes?: string
+  createdAt?: string
+  companies: number
+  units: number
+  employees: number
+  ok: boolean
+}
+
+export interface CompanyUser {
+  email: string
+  role: 'admin' | 'gestor' | 'tecnico' | 'leitura'
+  pending: boolean
+}
+
+/** Erro lançado ao tentar gravar com a assinatura bloqueada */
+export class ReadOnlyError extends Error {
+  constructor() {
+    super('Assinatura inativa: o sistema está em modo consulta.')
+    this.name = 'ReadOnlyError'
+  }
+}
+let readOnly = false
+export const setReadOnly = (v: boolean) => {
+  readOnly = v
+}
+const guard = () => {
+  if (readOnly) {
+    const e = new ReadOnlyError()
+    window.dispatchEvent(new CustomEvent('cs:readonly'))
+    throw e
+  }
 }
 
 // ---------------------------------------------------------------- modo demonstração
@@ -98,6 +149,7 @@ class LocalStore implements DataStore {
     return read<Collections[K]>(name).filter((x) => x.companyId === companyId)
   }
   async save<K extends CollectionName>(name: K, item: Collections[K]) {
+    guard()
     const all = read<Collections[K]>(name)
     const now = new Date().toISOString()
     const next = { ...item, updatedAt: now, createdAt: item.createdAt ?? now }
@@ -109,6 +161,7 @@ class LocalStore implements DataStore {
     return next
   }
   async saveMany<K extends CollectionName>(name: K, items: Collections[K][]) {
+    guard()
     const all = read<Collections[K]>(name)
     const now = new Date().toISOString()
     for (const item of items) {
@@ -121,10 +174,54 @@ class LocalStore implements DataStore {
     emit()
   }
   async remove(name: CollectionName, id: ID) {
+    guard()
     write(
       name,
       read<{ id: ID }>(name).filter((x) => x.id !== id),
     )
+    emit()
+  }
+  async getSubscription() {
+    const raw = storage.get(LS + 'sub')
+    if (raw) return JSON.parse(raw) as Subscription
+    const sub: Subscription = { plan: 'profissional', status: 'trial', trialEnds: addDays(today(), 7), isOwner: true, ownerCompanies: 1 }
+    storage.set(LS + 'sub', JSON.stringify(sub))
+    return sub
+  }
+  async isPlatformAdmin() {
+    return true
+  }
+  async adminAccounts(): Promise<Account[]> {
+    const sub = await this.getSubscription()
+    const user = await this.currentUser()
+    const emps = read<{ status?: string }>('employees').filter((e) => e.status !== 'desligado').length
+    const me: Account = { userId: 'demo', email: user?.email ?? 'demo', plan: sub.plan, status: sub.status, trialEnds: sub.trialEnds, paidUntil: sub.paidUntil, extraUnits: sub.extraUnits ?? 0, extraCompanies: sub.extraCompanies ?? 0, notes: sub.notes, companies: read('companies').length, units: read('units').length, employees: emps, ok: true }
+    const t = today()
+    const fake: Account[] = [
+      { userId: 'f1', email: 'tecnico.exemplo@empresa.com', plan: 'essencial', status: 'ativa', trialEnds: addDays(t, -40), paidUntil: addDays(t, 22), extraUnits: 0, extraCompanies: 0, companies: 1, units: 1, employees: 38, ok: true, notes: 'Cliente de exemplo' },
+      { userId: 'f2', email: 'consultoria.exemplo@sst.com', plan: 'consultoria', status: 'ativa', trialEnds: addDays(t, -90), paidUntil: addDays(t, -3), extraUnits: 0, extraCompanies: 2, companies: 12, units: 19, employees: 640, ok: true, notes: 'Cliente de exemplo' },
+      { userId: 'f3', email: 'filial.exemplo@industria.com', plan: 'profissional', status: 'trial', trialEnds: addDays(t, -2), extraUnits: 0, extraCompanies: 0, companies: 1, units: 2, employees: 85, ok: false, notes: 'Cliente de exemplo' },
+    ]
+    return [me, ...fake]
+  }
+  async adminSetSubscription(a: Account) {
+    if (a.userId !== 'demo') return
+    const sub = await this.getSubscription()
+    storage.set(LS + 'sub', JSON.stringify({ ...sub, plan: a.plan, status: a.status, trialEnds: a.trialEnds, paidUntil: a.paidUntil, extraUnits: a.extraUnits, extraCompanies: a.extraCompanies, notes: a.notes }))
+    emit()
+  }
+  async companyUsers(companyId: ID) {
+    const user = await this.currentUser()
+    const extra = read<CompanyUser & { companyId: ID }>('users').filter((u) => u.companyId === companyId)
+    return [{ email: user?.email ?? 'demo', role: 'admin' as const, pending: false }, ...extra]
+  }
+  async inviteUser(companyId: ID, email: string, role: CompanyUser['role']) {
+    const all = read<CompanyUser & { companyId: ID }>('users').filter((u) => !(u.companyId === companyId && u.email === email))
+    write('users', [...all, { companyId, email: email.trim().toLowerCase(), role, pending: true }])
+    emit()
+  }
+  async removeUser(companyId: ID, email: string) {
+    write('users', read<CompanyUser & { companyId: ID }>('users').filter((u) => !(u.companyId === companyId && u.email === email)))
     emit()
   }
 }
@@ -252,6 +349,7 @@ class SupabaseStore implements DataStore {
   }
   async listCompanies() {
     try {
+      await this.sb.rpc('accept_invites').then(() => undefined, () => undefined)
       const { data, error } = await this.sb.from('companies').select('*').order('name')
       if (error) throw error
       storage.set(LS + 'cache:companies', JSON.stringify(data ?? []))
@@ -301,10 +399,12 @@ class SupabaseStore implements DataStore {
     return [...map.values()]
   }
   async save<K extends CollectionName>(name: K, item: Collections[K]) {
+    guard()
     await this.saveMany(name, [item])
     return item
   }
   async saveMany<K extends CollectionName>(name: K, items: Collections[K][]) {
+    guard()
     const now = new Date().toISOString()
     const rows: Row[] = items.map((item) => ({
       id: item.id,
@@ -318,8 +418,64 @@ class SupabaseStore implements DataStore {
     emit()
   }
   async remove(_name: CollectionName, id: ID) {
+    guard()
     await this.write({ kind: 'delete', id })
     this.updateCache([], id)
+    emit()
+  }
+  async getSubscription(companyId: ID): Promise<Subscription | null> {
+    const key = `${LS}cache:sub:${companyId}`
+    try {
+      const { data, error } = await this.sb.rpc('company_subscription', { cid: companyId })
+      if (error) throw error
+      const r = (data ?? [])[0]
+      if (!r || !r.plan) return null
+      const sub: Subscription = { plan: r.plan, status: r.status, trialEnds: r.trial_ends, paidUntil: r.paid_until ?? undefined, extraUnits: r.extra_units, extraCompanies: r.extra_companies, ownerCompanies: r.owner_companies, isOwner: r.is_owner }
+      storage.set(key, JSON.stringify(sub))
+      return sub
+    } catch (e) {
+      if (!isNetworkError(e)) throw e
+      return readJson<Subscription | null>(key, null)
+    }
+  }
+  async isPlatformAdmin() {
+    try {
+      const { data } = await this.sb.rpc('is_platform_admin')
+      return !!data
+    } catch {
+      return false
+    }
+  }
+  async adminAccounts(): Promise<Account[]> {
+    const { data, error } = await this.sb.rpc('admin_accounts')
+    if (error) throw error
+    return (data ?? []).map((r: Record<string, never>) => ({
+      userId: r.user_id, email: r.email, plan: r.plan, status: r.status, trialEnds: r.trial_ends, paidUntil: r.paid_until ?? undefined,
+      extraUnits: r.extra_units, extraCompanies: r.extra_companies, notes: r.notes ?? undefined, createdAt: r.created_at,
+      companies: r.companies, units: r.units, employees: r.employees, ok: r.ok,
+    }))
+  }
+  async adminSetSubscription(a: Account) {
+    const { error } = await this.sb.rpc('admin_set_subscription', {
+      p_user: a.userId, p_plan: a.plan, p_status: a.status, p_trial_ends: a.trialEnds, p_paid_until: a.paidUntil ?? null,
+      p_extra_units: a.extraUnits, p_extra_companies: a.extraCompanies, p_notes: a.notes ?? null,
+    })
+    if (error) throw error
+    emit()
+  }
+  async companyUsers(companyId: ID) {
+    const { data, error } = await this.sb.rpc('company_users', { cid: companyId })
+    if (error) throw error
+    return (data ?? []) as CompanyUser[]
+  }
+  async inviteUser(companyId: ID, email: string, role: CompanyUser['role']) {
+    const { error } = await this.sb.rpc('invite_user', { cid: companyId, p_email: email, p_role: role })
+    if (error) throw error
+    emit()
+  }
+  async removeUser(companyId: ID, email: string) {
+    const { error } = await this.sb.rpc('remove_user', { cid: companyId, p_email: email })
+    if (error) throw error
     emit()
   }
   /** Grava direto se houver sinal e a fila estiver vazia; senão entra na fila. */

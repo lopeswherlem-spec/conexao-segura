@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
-import { store, subscribe, type User } from './store'
+import { setReadOnly, store, subscribe, type User } from './store'
+import { access, type Subscription } from './billing'
 import { storage } from './safeStorage'
 import type { CollectionName, Collections, Company, Unit } from './types'
 
@@ -13,6 +14,9 @@ interface AppState {
   unitId: string // '' = todas
   setUnitId: (id: string) => void
   unit: Unit | undefined
+  subscription: Subscription | null
+  access: ReturnType<typeof access>
+  platformAdmin: boolean
 }
 
 const Ctx = createContext<AppState | null>(null)
@@ -24,6 +28,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [companyId, setCompanyIdState] = useState(storage.get('cs:company') ?? '')
   const [units, setUnits] = useState<Unit[]>([])
   const [unitId, setUnitIdState] = useState(storage.get('cs:unit') ?? '')
+  const [subscription, setSubscription] = useState<Subscription | null>(null)
+  const [platformAdmin, setPlatformAdmin] = useState(false)
 
   const load = useCallback(async () => {
     const u = await store.currentUser()
@@ -34,6 +40,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const cid = cs.find((c) => c.id === companyId)?.id ?? cs[0]?.id ?? ''
       if (cid !== companyId) setCompanyIdState(cid)
       setUnits(cid ? (await store.list('units', cid)).sort((a, b) => a.name.localeCompare(b.name)) : [])
+      const sub = cid ? await store.getSubscription(cid).catch(() => null) : null
+      setSubscription(sub)
+      setReadOnly(!access(sub).canWrite)
+      setPlatformAdmin(await store.isPlatformAdmin())
     }
     setLoading(false)
   }, [companyId])
@@ -55,7 +65,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const company = companies.find((c) => c.id === companyId) ?? null
   const unit = units.find((u) => u.id === unitId)
   return (
-    <Ctx.Provider value={{ user, loading, companies, company, setCompanyId, units, unitId: unit ? unitId : '', setUnitId, unit }}>
+    <Ctx.Provider value={{ user, loading, companies, company, setCompanyId, units, unitId: unit ? unitId : '', setUnitId, unit, subscription, access: access(subscription), platformAdmin }}>
       {children}
     </Ctx.Provider>
   )
