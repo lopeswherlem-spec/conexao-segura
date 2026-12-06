@@ -347,6 +347,11 @@ function Editor({ inv: initial, occ, onBack }: { inv: Investigation; occ?: Occur
         </>
       )}
 
+      <div className="page-back">
+        <button className="btn ghost" onClick={onBack}>← Voltar para investigações</button>
+        <button className="btn primary" disabled={!dirty} onClick={() => save()}>{dirty ? 'Salvar' : 'Salvo'}</button>
+      </div>
+
       {editAction && <ActionForm a={editAction} onClose={() => setEditAction(null)} />}
       {toast.node}
     </Page>
