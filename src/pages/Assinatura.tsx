@@ -1,11 +1,14 @@
+import { useState } from 'react'
 import { useApp, useCollection } from '../lib/app'
+import { store } from '../lib/store'
 import { fmtPrice, limitsOf, payLink, planById, PLANS, salesWhatsapp, TRIAL_DAYS, type PlanId } from '../lib/billing'
 import { fmtDate } from '../lib/util'
-import { Badge, Card, Page, Stat } from '../components/ui'
+import { Badge, Card, Field, Modal, Page, Stat } from '../components/ui'
 
 export default function Assinatura() {
   const { company, companies, units, subscription: sub, access: acc, user } = useApp()
   const employees = useCollection('employees').items.filter((e) => e.status !== 'desligado')
+  const [buy, setBuy] = useState<PlanId | null>(null)
   if (!company) return null
   const plan = planById(sub?.plan)
   const lim = limitsOf(sub)
@@ -33,7 +36,6 @@ export default function Assinatura() {
       <div className="plans">
         {PLANS.map((p) => {
           const current = p.id === plan.id
-          const link = payLink(p.id)
           return (
             <div key={p.id} className={`plan ${current ? 'current' : ''} ${p.id === 'profissional' ? 'featured' : ''}`}>
               {p.id === 'profissional' && <span className="plan-tag">Mais escolhido</span>}
@@ -46,13 +48,14 @@ export default function Assinatura() {
                 {p.features.map((f) => <li key={f}>{f}</li>)}
               </ul>
               {current && sub?.status === 'ativa' ? (
-                <Badge tone="good">Seu plano</Badge>
-              ) : link ? (
-                <a className="btn primary" href={link} target="_blank" rel="noreferrer">{current ? 'Assinar este plano' : 'Assinar'}</a>
-              ) : waLink(p.id) ? (
-                <a className="btn primary" href={waLink(p.id)} target="_blank" rel="noreferrer">Assinar pelo WhatsApp</a>
+                <>
+                  <Badge tone="good">Seu plano</Badge>
+                  {sub?.isOwner !== false && <button className="btn ghost" onClick={() => setBuy(p.id)}>Ver fatura / pagar</button>}
+                </>
+              ) : sub?.isOwner === false ? (
+                <span className="muted small">Quem assina é o dono da conta</span>
               ) : (
-                <span className="muted small">Link de pagamento ainda não configurado</span>
+                <button className="btn primary" onClick={() => setBuy(p.id)}>{current ? 'Assinar este plano' : 'Assinar'}</button>
               )}
             </div>
           )
@@ -62,12 +65,73 @@ export default function Assinatura() {
       <Card title="Como funciona">
         <ul className="small">
           <li>Teste grátis de {TRIAL_DAYS} dias com todos os recursos do plano Profissional, sem cartão.</li>
-          <li>Pagamento mensal por Pix, boleto ou cartão. No plano anual, 2 meses de desconto.</li>
-          <li>Depois do pagamento, a liberação é feita em até 1 dia útil. Use o mesmo e-mail desta conta ({user?.email}).</li>
+          <li>Pagamento mensal por Pix, boleto ou cartão, pela plataforma segura do Asaas.</li>
+          <li>A liberação é automática quando o pagamento é confirmado: Pix e cartão na hora, boleto em até 3 dias úteis.</li>
+          <li>Cancelamento a qualquer momento, sem multa. Na primeira contratação, você pode desistir em até 7 dias com reembolso integral.</li>
           <li>Se o teste acabar ou a mensalidade atrasar, nada é apagado: o sistema fica em modo consulta até a regularização.</li>
           <li>Precisa de mais unidades, empresas ou de um plano sob medida? {waLink() ? <a href={waLink()} target="_blank" rel="noreferrer">Fale conosco</a> : 'Fale conosco'}.</li>
         </ul>
       </Card>
+      {buy && <CheckoutModal plan={buy} email={user?.email ?? ''} waLink={waLink(buy)} onClose={() => setBuy(null)} />}
     </Page>
+  )
+}
+
+function CheckoutModal({ plan, email, waLink, onClose }: { plan: PlanId; email: string; waLink?: string; onClose: () => void }) {
+  const p = planById(plan)
+  const saved = JSON.parse(localStorage.getItem('conexao-segura:billing') ?? '{}') as { name?: string; cpfCnpj?: string; phone?: string }
+  const [name, setName] = useState(saved.name ?? '')
+  const [cpfCnpj, setCpfCnpj] = useState(saved.cpfCnpj ?? '')
+  const [phone, setPhone] = useState(saved.phone ?? '')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [msg, setMsg] = useState('')
+  const link = payLink(plan)
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setErr('')
+    setMsg('')
+    const doc = cpfCnpj.replace(/\D/g, '')
+    if (doc.length !== 11 && doc.length !== 14) return setErr('Informe um CPF (11 dígitos) ou CNPJ (14 dígitos).')
+    setBusy(true)
+    try {
+      localStorage.setItem('conexao-segura:billing', JSON.stringify({ name, cpfCnpj, phone }))
+      const r = await store.checkout({ plan, name, cpfCnpj: doc, phone })
+      if (r.demo) setMsg('Na demonstração não há cobrança. Na versão real, aqui abre a fatura do Asaas com Pix, boleto e cartão.')
+      else if (r.url) window.location.assign(r.url)
+      else if (r.alreadyPaid) setMsg('Não há fatura em aberto. Sua assinatura está em dia.')
+      else setMsg('Cobrança criada. Você vai receber a fatura por e-mail.')
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Não foi possível gerar a cobrança.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Modal title={`Assinar o plano ${p.name}`} onClose={onClose}>
+      <form className="checkout-form" onSubmit={submit}>
+        <div className="note">{fmtPrice(p.price)} por mês. Na próxima tela você escolhe Pix, boleto ou cartão. A fatura também vai para {email}.</div>
+        <div className="form">
+          <Field label="Nome completo ou razão social" full><input required minLength={3} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+          <Field label="CPF ou CNPJ"><input required inputMode="numeric" value={cpfCnpj} onChange={(e) => setCpfCnpj(e.target.value)} placeholder="Só números" /></Field>
+          <Field label="Celular (opcional)"><input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(00) 00000-0000" /></Field>
+        </div>
+        <p className="muted small">Ao assinar, você concorda com os <a href="#/termos" target="_blank" rel="noreferrer">Termos de uso</a>. Cancelamento a qualquer momento, sem multa.</p>
+        {err && (
+          <div className="error">
+            {err}
+            {(link || waLink) && (
+              <> Se preferir, <a href={link ?? waLink} target="_blank" rel="noreferrer">{link ? 'pague pelo link direto' : 'fale conosco no WhatsApp'}</a>.</>
+            )}
+          </div>
+        )}
+        {msg && <div className="note">{msg}</div>}
+        <div className="modal-foot">
+          <button className="btn primary" disabled={busy}>{busy ? 'Gerando fatura…' : 'Ir para o pagamento'}</button>
+        </div>
+      </form>
+    </Modal>
   )
 }

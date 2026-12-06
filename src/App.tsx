@@ -6,6 +6,7 @@ import { ADVANCED_ROUTES, planById } from './lib/billing'
 import { AppProvider, useApp } from './lib/app'
 import { isDemo, store, subscribe, syncState } from './lib/store'
 import Login from './pages/Login'
+import { Privacidade, Termos } from './pages/Legal'
 import Dashboard from './pages/Dashboard'
 import Efetivo from './pages/Efetivo'
 import DdsPage from './pages/Dds'
@@ -97,6 +98,8 @@ function Shell() {
   const advanced = planById(subscription?.plan).advanced || !subscription
   const [open, setOpen] = useState(false)
   const loc = useLocation()
+  if (loc.pathname === '/termos') return <Termos />
+  if (loc.pathname === '/privacidade') return <Privacidade />
   if (loading) return <div className="center muted">Carregando…</div>
   if (!user) return <Login />
   if (loc.pathname === '/placar') return <Placar />

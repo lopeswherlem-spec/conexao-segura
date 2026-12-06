@@ -38,7 +38,7 @@ export interface User {
 export interface DataStore {
   currentUser(): Promise<User | null>
   signIn(email: string, password: string): Promise<void>
-  signUp(email: string, password: string): Promise<void>
+  signUp(email: string, password: string, terms?: { version: string; acceptedAt: string }): Promise<void>
   signOut(): Promise<void>
   listCompanies(): Promise<Company[]>
   saveCompany(c: Company): Promise<Company>
@@ -55,6 +55,21 @@ export interface DataStore {
   companyUsers(companyId: ID): Promise<CompanyUser[]>
   inviteUser(companyId: ID, email: string, role: CompanyUser['role']): Promise<void>
   removeUser(companyId: ID, email: string): Promise<void>
+  /** Gera a cobrança no Asaas e devolve o link da fatura */
+  checkout(input: CheckoutInput): Promise<CheckoutResult>
+}
+
+export interface CheckoutInput {
+  plan: PlanId
+  name: string
+  cpfCnpj: string
+  phone?: string
+}
+export interface CheckoutResult {
+  url: string | null
+  value?: number
+  alreadyPaid?: boolean
+  demo?: boolean
 }
 
 export interface Account {
@@ -223,6 +238,8 @@ class LocalStore implements DataStore {
   async removeUser(companyId: ID, email: string) {
     write('users', read<CompanyUser & { companyId: ID }>('users').filter((u) => !(u.companyId === companyId && u.email === email)))
     emit()
+  }  async checkout(): Promise<CheckoutResult> {
+    return { url: null, demo: true }
   }
 }
 
@@ -340,8 +357,12 @@ class SupabaseStore implements DataStore {
     const { error } = await this.sb.auth.signInWithPassword({ email, password })
     if (error) throw error
   }
-  async signUp(email: string, password: string) {
-    const { error } = await this.sb.auth.signUp({ email, password })
+  async signUp(email: string, password: string, terms?: { version: string; acceptedAt: string }) {
+    const { error } = await this.sb.auth.signUp({
+      email,
+      password,
+      options: { data: terms ? { terms } : undefined, emailRedirectTo: location.origin + location.pathname },
+    })
     if (error) throw error
   }
   async signOut() {
@@ -477,6 +498,15 @@ class SupabaseStore implements DataStore {
     const { error } = await this.sb.rpc('remove_user', { cid: companyId, p_email: email })
     if (error) throw error
     emit()
+  }
+  async checkout(input: CheckoutInput): Promise<CheckoutResult> {
+    const { data, error } = await this.sb.functions.invoke('asaas-checkout', { body: input })
+    if (error) {
+      const ctx = (error as { context?: Response }).context
+      const body = ctx && typeof ctx.json === 'function' ? await ctx.json().catch(() => null) : null
+      throw new Error(body?.error || 'Não foi possível gerar a cobrança agora. Tente de novo em instantes.')
+    }
+    return data as CheckoutResult
   }
   /** Grava direto se houver sinal e a fila estiver vazia; senão entra na fila. */
   private async write(op: Op) {

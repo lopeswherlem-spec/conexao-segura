@@ -258,3 +258,25 @@ create policy platform_admins_select on public.platform_admins for select using 
 insert into public.subscriptions (user_id)
   select distinct created_by from public.companies where created_by is not null
 on conflict (user_id) do nothing;
+
+-- ---------------------------------------------------------------- Cobrança automática (Asaas)
+alter table public.subscriptions add column if not exists asaas_customer_id text;
+alter table public.subscriptions add column if not exists asaas_subscription_id text;
+alter table public.subscriptions add column if not exists pending_plan text;
+create index if not exists subscriptions_asaas_sub on public.subscriptions (asaas_subscription_id);
+
+-- Histórico dos avisos do Asaas (só o dono da plataforma lê; quem grava é a função do webhook)
+create table if not exists public.billing_events (
+  id text primary key,
+  user_id uuid references auth.users(id) on delete cascade,
+  event text not null,
+  payment_id text,
+  value numeric,
+  due_date date,
+  billing_type text,
+  created_at timestamptz default now()
+);
+alter table public.billing_events enable row level security;
+drop policy if exists billing_events_admin on public.billing_events;
+create policy billing_events_admin on public.billing_events for select using (public.is_platform_admin());
+
