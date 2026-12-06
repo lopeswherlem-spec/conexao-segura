@@ -11,6 +11,8 @@ import {
   ESPECIE_SHORT,
   impactoBeneficio,
   PRAZO_NTEP_DIAS,
+  prazoNtep,
+  reaberturaDe,
   PRAZO_RECURSO_DIAS,
   TIMELINE_LABEL,
   vigenciasAfetadas,
@@ -31,9 +33,10 @@ export function prazos(b: Benefit): Prazo[] {
   const tl = [...b.timeline].sort((x, y) => x.date.localeCompare(y.date))
   const out: Prazo[] = []
   const ciencia = tl.find((e) => e.kind === 'ciencia_empresa')
-  if (ciencia && (b.ntep || b.especie === '91' || b.especie === '92' || b.especie === '94')) {
-    const protocolo = tl.find((e) => e.kind === 'protocolo_inss' && e.date >= ciencia.date)
-    out.push({ label: 'Contestação do nexo (NTEP)', date: addDays(ciencia.date, PRAZO_NTEP_DIAS), done: !!protocolo })
+  if (!b.trajeto && (b.ntep || b.especie === '91' || b.especie === '92' || b.especie === '94') && (b.ntep || ciencia)) {
+    const protocolo = tl.find((e) => e.kind === 'protocolo_inss')
+    const pz = prazoNtep(b.dib, ciencia?.date)
+    out.push({ label: `Contestação do nexo (${pz.base})`, date: pz.date, done: !!protocolo })
   }
   const decisao = [...tl].reverse().find((e) => e.kind === 'decisao' && e.outcome !== 'deferida')
   if (decisao) {
@@ -144,7 +147,7 @@ export default function Beneficios() {
                     <td>{b.cid ?? '—'}</td>
                     <td>{fmtDate(b.dib)}</td>
                     <td>{b.dcb ? `Alta ${fmtDate(b.dcb)}` : b.retornoPrevisto ? fmtDate(b.retornoPrevisto) : '—'}</td>
-                    <td>{vigenciasAfetadas(b).length ? vigenciasAfetadas(b).join(' e ') : '—'}</td>
+                    <td>{reaberturaDe(b, benefits) ? <Badge tone="info">Reabertura · não conta de novo</Badge> : vigenciasAfetadas(b).length ? vigenciasAfetadas(b).join(' e ') : '—'}</td>
                     <td>{CONTEST_STATUS_LABEL[b.contestStatus]}</td>
                     <td>{p ? <Badge tone={left! < 0 ? 'bad' : left! <= 5 ? 'warn' : 'info'}>{p.label.split(' (')[0]}: {left! < 0 ? 'vencido' : `${left} dias`}</Badge> : '—'}</td>
                   </tr>
@@ -155,7 +158,7 @@ export default function Beneficios() {
         )}
       </Card>
       <p className="muted small">
-        Prazos usados: {PRAZO_NTEP_DIAS} dias para contestar o nexo a partir da ciência da empresa (art. 337 do Decreto 3.048/1999) e {PRAZO_RECURSO_DIAS} dias para recurso após a decisão. Confirme sempre com o jurídico.
+        Prazos usados (art. 337 do Decreto 3.048/1999): contestação do nexo em {PRAZO_NTEP_DIAS} dias após o vencimento da declaração do eSocial/GFIP que registra o afastamento (§ 8º), ou {PRAZO_NTEP_DIAS} dias da ciência quando a empresa só soube depois (§ 9º); recurso ao CRPS em {PRAZO_RECURSO_DIAS} dias da decisão. B91 com nova DIB em menos de 60 dias da alta anterior aparece como reabertura e conta uma vez só no FAP. Confirme sempre com o jurídico.
       </p>
 
       {edit && <BenefitModal b={edit} onClose={() => setEdit(null)} impacto={impactoBeneficio(edit, benefits, years, official, company)} />}

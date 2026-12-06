@@ -80,7 +80,7 @@ export default function Fap() {
                 ))}
               </tbody>
             </table>
-            <p className="muted small">IC = (50% percentil de gravidade + 35% frequência + 15% custo) × 0,02, limitado entre 0,5 e 2,0. Resolução CNPS nº 1.347/2021. Os percentis são estimados; o valor oficial sai no FAPWeb em 30 de setembro.</p>
+            <p className="muted small">IC = (50% percentil de gravidade + 35% frequência + 15% custo) × 0,02, limitado entre 0,5 e 2,0. Resolução CNPS nº 1.347/2021. Os percentis são estimados; o valor oficial é divulgado pela Previdência no fim de setembro. Para contestar o FAP oficial, a empresa tem 30 dias da divulgação, pelo portal do FAP (gov.br, com certificado digital). Vale conferir: benefícios duplicados ou reabertos em menos de 60 dias, DDB fora do período-base, acidentes de trajeto contados, massa salarial, vínculos e rotatividade.</p>
           </Card>
 
           <div className="grid-2">

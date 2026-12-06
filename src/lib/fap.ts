@@ -7,6 +7,7 @@
  * - Gravidade = (B91×0,10 + B92×0,30 + B93×0,50 + CAT óbito×0,50 + B94×0,10) ÷ vínculos médios × 1.000
  * - Custo = valores pagos pela Previdência ÷ massa salarial × 1.000
  * - IC = (0,50 × pct gravidade + 0,35 × pct frequência + 0,15 × pct custo) × 0,02, entre 0,5 e 2,0
+ * - B91 do mesmo segurado com nova DIB em menos de 60 dias da DCB anterior conta como um só evento (reabertura)
  * - Sem eventos: FAP = 0,5000
  * - Trava: óbito ou invalidez permanente no 1º ano do período-base impede FAP abaixo de 1,0000
  * - Rotatividade média dos 2 anos acima de 75% impede FAP abaixo de 1,0000
@@ -68,6 +69,25 @@ export function benefitCost(b: Benefit, vigencia: number) {
   return rmi * (b.duracaoMeses ?? DEFAULT_DURATION[b.especie] ?? 0)
 }
 
+const sameWorker = (a: Benefit, b: Benefit) =>
+  (a.employeeId && a.employeeId === b.employeeId) || (!!a.employeeName && a.employeeName.trim().toLowerCase() === b.employeeName.trim().toLowerCase())
+
+/** B91 anterior do mesmo segurado cuja alta foi há menos de 60 dias da nova DIB (o novo é reabertura) */
+export function reaberturaDe(b: Benefit, benefits: Benefit[]): Benefit | undefined {
+  if (b.especie !== '91') return undefined
+  return benefits.find(
+    (o) =>
+      o.id !== b.id &&
+      o.especie === '91' &&
+      !o.trajeto &&
+      sameWorker(o, b) &&
+      !!o.dcb &&
+      o.dib < b.dib &&
+      o.dcb <= b.dib &&
+      (parseDate(b.dib).getTime() - parseDate(o.dcb).getTime()) / 86400000 < 60,
+  )
+}
+
 export interface FapProjection {
   vigencia: number
   base: [number, number]
@@ -107,7 +127,8 @@ export function rotatividadeAno(y?: FapYear) {
 export function projectFap(vigencia: number, benefits: Benefit[], years: FapYear[], official: FapOfficial[], company: Company | null, exclude?: string): FapProjection {
   const base = baseYears(vigencia)
   const missing: string[] = []
-  const events = benefits.filter((b) => b.id !== exclude && countsForFap(b) && base.includes(Number(eventDate(b).slice(0, 4))))
+  const pool = benefits.filter((b) => b.id !== exclude)
+  const events = pool.filter((b) => countsForFap(b) && base.includes(Number(eventDate(b).slice(0, 4))) && !reaberturaDe(b, pool))
   const yrs = base.map((y) => years.find((x) => x.year === y))
   const vinc = yrs.map((y) => y?.vinculos).filter((v): v is number => !!v)
   const vinculos = vinc.length ? vinc.reduce((a, b) => a + b, 0) / vinc.length : undefined
@@ -232,3 +253,24 @@ export function chance(checklist: Record<string, boolean> | undefined, noPrazo: 
 
 export const PRAZO_NTEP_DIAS = 15
 export const PRAZO_RECURSO_DIAS = 30
+export const PRAZO_CONTESTACAO_FAP_DIAS = 30
+
+/**
+ * Prazo do art. 337 do Decreto 3.048/1999:
+ * - § 8º: 15 dias contados da data para entrega da declaração (GFIP/eSocial) que registra o afastamento.
+ *   Com eSocial/DCTFWeb, a entrega da competência vence no dia 15 do mês seguinte.
+ * - § 9º: se a empresa só soube do diagnóstico depois, 15 dias da ciência da decisão do INSS.
+ */
+export function prazoNtep(dib: string, ciencia?: string) {
+  const inicio = parseDate(dib)
+  inicio.setDate(inicio.getDate() - 15) // afastamento começa ~15 dias antes da DIB do B91
+  const entrega = new Date(inicio.getFullYear(), inicio.getMonth() + 1, 15)
+  const d8 = new Date(entrega.getTime() + PRAZO_NTEP_DIAS * 86400000)
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const p8 = iso(d8)
+  if (ciencia && ciencia > p8) {
+    const c = parseDate(ciencia)
+    return { date: iso(new Date(c.getTime() + PRAZO_NTEP_DIAS * 86400000)), base: '§ 9º, 15 dias da ciência' }
+  }
+  return { date: p8, base: '§ 8º, 15 dias após o vencimento do eSocial/GFIP' }
+}
