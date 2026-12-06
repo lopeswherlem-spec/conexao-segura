@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useApp, useCollection, useUnitFilter } from '../lib/app'
 import { store, uid } from '../lib/store'
 import { readSheet } from '../lib/exporter'
+import { stabilityOf } from '../lib/controls'
 import type { Employee, EmployeeStatus } from '../lib/types'
 import { fmtDate, normalize } from '../lib/util'
 import { Badge, Card, Empty, ExportButtons, Field, Modal, Page, useToast } from '../components/ui'
@@ -13,6 +14,7 @@ export default function Colaboradores() {
   const { company, units, unitId } = useApp()
   const byUnit = useUnitFilter()
   const employees = byUnit(useCollection('employees').items)
+  const committees = useCollection('committees').items
   const [q, setQ] = useState('')
   const [status, setStatus] = useState<EmployeeStatus | ''>('ativo')
   const [edit, setEdit] = useState<Employee | null>(null)
@@ -54,7 +56,13 @@ export default function Colaboradores() {
               {list.map((e) => (
                 <tr key={e.id} className="clickable" onClick={() => setEdit(e)}>
                   <td>{e.name}</td><td>{e.role}</td><td>{e.team}</td><td>{unitName(e.unitId)}</td><td>{fmtDate(e.admission)}</td>
-                  <td><Badge tone={STATUS_TONE[e.status]}>{STATUS_LABEL[e.status]}</Badge></td>
+                  <td>
+                    <Badge tone={STATUS_TONE[e.status]}>{STATUS_LABEL[e.status]}</Badge>{' '}
+                    {(() => {
+                      const st = stabilityOf(e.id, committees)
+                      return st ? <Badge tone="warn">Estabilidade {st.committee.kind} até {fmtDate(st.end)}</Badge> : null
+                    })()}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -70,7 +78,9 @@ export default function Colaboradores() {
 
 function EmployeeForm({ emp, onClose }: { emp: Employee; onClose: () => void }) {
   const { units } = useApp()
+  const committees = useCollection('committees').items
   const [e, setE] = useState(emp)
+  const st = stabilityOf(emp.id, committees)
   const save = async () => {
     if (!e.name.trim() || !e.unitId) return
     await store.save('employees', e)
@@ -95,6 +105,11 @@ function EmployeeForm({ emp, onClose }: { emp: Employee; onClose: () => void }) 
             {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
         </Field>
+        {st && (
+          <p className={`full ${e.status === 'desligado' ? 'error' : 'note'}`}>
+            {e.status === 'desligado' ? 'Atenção: ' : ''}membro eleito da {st.committee.kind} com estabilidade até {fmtDate(st.end)}. Dispensa sem justa causa não é permitida nesse período.
+          </p>
+        )}
       </div>
       <div className="modal-foot">
         <span className="spacer" />
