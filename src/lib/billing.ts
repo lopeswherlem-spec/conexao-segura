@@ -101,6 +101,12 @@ export function limitsOf(s: Subscription | null | undefined) {
 const env = import.meta.env as Record<string, string | undefined>
 export const payLink = (plan: PlanId) => env[`VITE_PAY_LINK_${plan.toUpperCase()}`]
 export const salesWhatsapp = () => env.VITE_SALES_WHATSAPP
+/**
+ * Como o cliente paga:
+ * - 'kiwify' (padrão): o botão abre o link de checkout da Kiwify do plano (VITE_PAY_LINK_<PLANO>) e o dono libera no Painel do dono.
+ * - 'asaas': cobrança automática pelas funções supabase/functions/asaas-* (desligada até ser configurada).
+ */
+export const billingProvider = (): 'kiwify' | 'asaas' => (env.VITE_BILLING_PROVIDER === 'asaas' ? 'asaas' : 'kiwify')
 
 /** Rotas que exigem plano Profissional ou superior */
 export const ADVANCED_ROUTES = ['/afastados', '/fap', '/rotatividade', '/investigacoes', '/indicadores']

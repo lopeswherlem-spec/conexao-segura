@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp, useCollection } from '../lib/app'
 import { store } from '../lib/store'
-import { fmtPrice, limitsOf, payLink, planById, PLANS, salesWhatsapp, TRIAL_DAYS, type PlanId } from '../lib/billing'
+import { billingProvider, fmtPrice, limitsOf, payLink, planById, PLANS, salesWhatsapp, TRIAL_DAYS, type PlanId } from '../lib/billing'
 import { fmtDate } from '../lib/util'
 import { Badge, Card, Field, Modal, Page, Stat } from '../components/ui'
 
@@ -9,6 +9,7 @@ export default function Assinatura() {
   const { company, companies, units, subscription: sub, access: acc, user } = useApp()
   const employees = useCollection('employees').items.filter((e) => e.status !== 'desligado')
   const [buy, setBuy] = useState<PlanId | null>(null)
+  const kiwify = billingProvider() === 'kiwify'
   if (!company) return null
   const plan = planById(sub?.plan)
   const lim = limitsOf(sub)
@@ -50,10 +51,18 @@ export default function Assinatura() {
               {current && sub?.status === 'ativa' ? (
                 <>
                   <Badge tone="good">Seu plano</Badge>
-                  {sub?.isOwner !== false && <button className="btn ghost" onClick={() => setBuy(p.id)}>Ver fatura / pagar</button>}
+                  {sub?.isOwner !== false && !kiwify && <button className="btn ghost" onClick={() => setBuy(p.id)}>Ver fatura / pagar</button>}
                 </>
               ) : sub?.isOwner === false ? (
                 <span className="muted small">Quem assina é o dono da conta</span>
+              ) : kiwify ? (
+                payLink(p.id) ? (
+                  <a className="btn primary" href={payLink(p.id)} target="_blank" rel="noreferrer">{current ? 'Assinar este plano' : 'Assinar'}</a>
+                ) : waLink(p.id) ? (
+                  <a className="btn primary" href={waLink(p.id)} target="_blank" rel="noreferrer">Assinar pelo WhatsApp</a>
+                ) : (
+                  <span className="muted small">Pagamento em breve</span>
+                )
               ) : (
                 <button className="btn primary" onClick={() => setBuy(p.id)}>{current ? 'Assinar este plano' : 'Assinar'}</button>
               )}
@@ -65,8 +74,12 @@ export default function Assinatura() {
       <Card title="Como funciona">
         <ul className="small">
           <li>Teste grátis de {TRIAL_DAYS} dias com todos os recursos do plano Profissional, sem cartão.</li>
-          <li>Pagamento mensal por Pix, boleto ou cartão, pela plataforma segura do Asaas.</li>
-          <li>A liberação é automática quando o pagamento é confirmado: Pix e cartão na hora, boleto em até 3 dias úteis.</li>
+          <li>Pagamento mensal por Pix, boleto ou cartão, pela plataforma segura {kiwify ? 'da Kiwify' : 'do Asaas'}.</li>
+          {kiwify ? (
+            <li><b>Pague com o mesmo e-mail desta conta ({user?.email})</b>. A liberação é feita assim que o pagamento é confirmado, normalmente no mesmo dia.</li>
+          ) : (
+            <li>A liberação é automática quando o pagamento é confirmado: Pix e cartão na hora, boleto em até 3 dias úteis.</li>
+          )}
           <li>Cancelamento a qualquer momento, sem multa. Na primeira contratação, você pode desistir em até 7 dias com reembolso integral.</li>
           <li>Se o teste acabar ou a mensalidade atrasar, nada é apagado: o sistema fica em modo consulta até a regularização.</li>
           <li>Precisa de mais unidades, empresas ou de um plano sob medida? {waLink() ? <a href={waLink()} target="_blank" rel="noreferrer">Fale conosco</a> : 'Fale conosco'}.</li>

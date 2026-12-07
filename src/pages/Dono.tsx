@@ -13,6 +13,7 @@ export default function Dono() {
   const [err, setErr] = useState('')
   const [edit, setEdit] = useState<Account | null>(null)
   const [filter, setFilter] = useState('')
+  const [busca, setBusca] = useState('')
   const toast = useToast()
   const load = () => store.adminAccounts().then(setList, (e) => setErr(String(e.message ?? e)))
   useEffect(() => {
@@ -31,8 +32,9 @@ export default function Dono() {
   }, 0)
   const trials = withAcc.filter(({ a, acc }) => a.status === 'trial' && acc.mode === 'trial')
   const late = withAcc.filter(({ acc }) => acc.mode === 'vencendo' || acc.mode === 'bloqueada')
+  const q = busca.trim().toLowerCase()
   const shown = withAcc.filter(({ a, acc }) =>
-    !filter ? true : filter === 'pagantes' ? a.status === 'ativa' && acc.mode !== 'bloqueada' : filter === 'teste' ? a.status === 'trial' && acc.mode === 'trial' : acc.mode === 'vencendo' || acc.mode === 'bloqueada',
+    (!q || a.email.toLowerCase().includes(q)) && (!filter ? true : filter === 'pagantes' ? a.status === 'ativa' && acc.mode !== 'bloqueada' : filter === 'teste' ? a.status === 'trial' && acc.mode === 'trial' : acc.mode === 'vencendo' || acc.mode === 'bloqueada'),
   )
 
   return (
@@ -50,12 +52,15 @@ export default function Dono() {
       <Card
         title="Clientes"
         actions={
+          <>
+          <input type="search" placeholder="Buscar e-mail do cliente" value={busca} onChange={(e) => setBusca(e.target.value)} />
           <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filtro">
             <option value="">Todos</option>
             <option value="pagantes">Pagantes</option>
             <option value="teste">Em teste</option>
             <option value="atraso">Atrasados ou bloqueados</option>
           </select>
+          </>
         }
       >
         <table className="table">
@@ -87,8 +92,10 @@ export default function Dono() {
       <Card title="Como liberar um cliente">
         <ol className="small">
           <li>O cliente cria a conta no app e ganha 7 dias de teste automaticamente.</li>
-          <li>Quando o pagamento cair no Asaas, clique em <b>Pagou +30 dias</b> na linha dele (ou +365 no plano anual, em Editar).</li>
-          <li>Se não pagar, o sistema dele fica só para consulta, sem perder dados. Depois dá para automatizar essa liberação com o aviso de pagamento do Asaas.</li>
+          <li>Quando chegar o aviso de venda da Kiwify (e-mail ou app), procure o e-mail do cliente aqui e clique em <b>Pagou +30 dias</b>.</li>
+          <li>Se ele comprou um plano diferente do que está na linha, clique em <b>Editar</b> e troque o plano.</li>
+          <li>Na renovação mensal, a Kiwify avisa de novo: é só clicar em <b>Pagou +30 dias</b> outra vez.</li>
+          <li>Se não pagar, o sistema dele fica só para consulta depois de 5 dias, sem perder dados.</li>
         </ol>
       </Card>
       {edit && <EditAccount a={edit} onClose={() => setEdit(null)} onSaved={() => { toast.show('Assinatura atualizada'); load() }} />}

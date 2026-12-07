@@ -59,7 +59,7 @@ export function Termos() {
       <h2>3. Teste grátis, planos e pagamento</h2>
       <ul>
         <li>A primeira conta tem {TRIAL_DAYS} dias de teste grátis, sem cartão. Ao final, os dados continuam guardados e o sistema fica em modo consulta até a assinatura.</li>
-        <li>A assinatura é mensal, com renovação automática, paga por Pix, boleto ou cartão por meio da plataforma de pagamentos Asaas. Os preços e limites de cada plano estão na tela "Minha assinatura".</li>
+        <li>A assinatura é mensal, com renovação automática, paga por Pix, boleto ou cartão por meio de plataforma de pagamentos (Kiwify ou Asaas). Os preços e limites de cada plano estão na tela "Minha assinatura".</li>
         <li>Se a mensalidade atrasar mais de {GRACE_DAYS} dias, o sistema entra em modo consulta: nada é apagado, mas não é possível registrar até a regularização.</li>
         <li>Você pode cancelar quando quiser, sem multa. O acesso continua até o fim do período já pago. Não há reembolso proporcional de mês em andamento.</li>
         <li>Na primeira contratação, você pode desistir em até 7 dias do primeiro pagamento e receber o valor de volta integralmente.</li>
@@ -125,7 +125,7 @@ export function Privacidade() {
       <h2>2. Quais dados tratamos</h2>
       <ul>
         <li>Usuários: e-mail, senha (guardada de forma criptografada pelo provedor de autenticação), empresa, perfil de acesso e registros de uso necessários à segurança.</li>
-        <li>Assinatura: nome ou razão social, CPF ou CNPJ, telefone e e-mail do responsável pelo pagamento. Dados de cartão são digitados direto na plataforma Asaas e não passam pelo Conexão Segura.</li>
+        <li>Assinatura: nome ou razão social, CPF ou CNPJ, telefone e e-mail do responsável pelo pagamento. Dados de cartão são digitados direto na plataforma de pagamento e não passam pelo Conexão Segura.</li>
         <li>Colaboradores, conforme o que o cliente cadastrar: nome, matrícula, função, unidade, presença, treinamentos, entregas de EPI com assinatura, foto e localização do momento da entrega, ocorrências e acidentes.</li>
         <li><strong>Dados sensíveis de saúde</strong>: resultados de ASO, CID e informações de afastamentos e benefícios do INSS. Eles são tratados para cumprimento de obrigações legais de SST e previdenciárias, para o exercício regular de direitos em processos administrativos e para a tutela da saúde (art. 11, II, "a", "d" e "f" da LGPD), sob responsabilidade da empresa controladora.</li>
       </ul>
@@ -144,7 +144,7 @@ export function Privacidade() {
       <ul>
         <li><strong>Supabase</strong>: banco de dados e autenticação. Os servidores ficam nos Estados Unidos.</li>
         <li><strong>Cloudflare</strong>: hospedagem e entrega do aplicativo.</li>
-        <li><strong>Asaas</strong>: emissão de cobranças e processamento de pagamentos.</li>
+        <li><strong>Kiwify</strong> (e, se usado, <strong>Asaas</strong>): processamento de pagamentos e assinaturas.</li>
       </ul>
       <p>
         Como parte dos dados é armazenada fora do Brasil, a transferência internacional é feita com prestadores que adotam cláusulas contratuais
