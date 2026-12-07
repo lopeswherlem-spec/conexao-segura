@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conexão Segura · Gestão de SST no celular, com FAP e contestação de NTEP</title>
+<meta name="description" content="Sistema de gestão de Saúde e Segurança do Trabalho: DDS, EPI com assinatura e foto, ocorrências, investigação de acidentes, taxas NBR 14280, projeção do FAP e contestação de NTEP. Funciona offline. Teste 7 dias grátis.">
+<meta property="og:title" content="Conexão Segura · Gestão de SST que reduz custo">
+<meta property="og:description" content="Do DDS de campo à projeção do FAP, em um só app. Funciona offline. Teste 7 dias grátis.">
+<link rel="icon" href="../favicon.svg">
+<style>
+  :root { --g: #0f5132; --g2: #146c43; --lt: #7fd6a0; --bg: #f4f6f5; --tx: #16211c; --mu: #5b6b63; --ln: #dfe6e2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--tx); background: #fff; line-height: 1.55; }
+  a { color: var(--g2); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+  header.top { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.95); backdrop-filter: blur(6px); border-bottom: 1px solid var(--ln); }
+  header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 60px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--tx); text-decoration: none; font-size: 1.05rem; }
+  .btn { display: inline-block; padding: 12px 20px; border-radius: 10px; font-weight: 600; text-decoration: none; border: 2px solid var(--g); text-align: center; cursor: pointer; font-size: 1rem; }
+  .btn.pri { background: var(--g); color: #fff; }
+  .btn.pri:hover { background: var(--g2); }
+  .btn.sec { background: #fff; color: var(--g); }
+  .btn.sm { padding: 8px 14px; font-size: .9rem; }
+  .hero { background: linear-gradient(160deg, #0b3d26 0%, var(--g) 55%, #1b7a4f 100%); color: #fff; padding: 64px 0 72px; }
+  .hero h1 { font-size: clamp(1.9rem, 4.6vw, 3rem); line-height: 1.15; margin: 0 0 16px; max-width: 760px; }
+  .hero p.lead { font-size: 1.15rem; max-width: 640px; opacity: .92; margin: 0 0 28px; }
+  .hero .ctas { display: flex; gap: 12px; flex-wrap: wrap; }
+  .hero .btn.pri { background: var(--lt); border-color: var(--lt); color: #0b3d26; }
+  .hero .btn.sec { background: transparent; color: #fff; border-color: rgba(255,255,255,.6); }
+  .hero small { display: block; margin-top: 14px; opacity: .8; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 30px; }
+  .chip { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); padding: 6px 12px; border-radius: 99px; font-size: .88rem; }
+  section { padding: 64px 0; }
+  section.alt { background: var(--bg); }
+  h2 { font-size: clamp(1.5rem, 3.4vw, 2.1rem); margin: 0 0 10px; line-height: 1.2; }
+  .sub { color: var(--mu); max-width: 680px; margin: 0 0 32px; font-size: 1.05rem; }
+  .grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .card { background: #fff; border: 1px solid var(--ln); border-radius: 14px; padding: 22px; }
+  .card h3 { margin: 6px 0 8px; font-size: 1.08rem; }
+  .card p { margin: 0; color: var(--mu); font-size: .96rem; }
+  .ico { font-size: 1.6rem; }
+  .pain { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .pain div { background: #fff; border-left: 4px solid #c0392b; padding: 14px 16px; border-radius: 8px; color: var(--tx); }
+  .money { display: grid; grid-template-columns: 1.2fr 1fr; gap: 28px; align-items: center; }
+  .money .box { background: var(--g); color: #fff; border-radius: 16px; padding: 26px; }
+  .money .box b { font-size: 2rem; display: block; color: var(--lt); }
+  .money ul { padding-left: 20px; }
+  .money li { margin-bottom: 8px; }
+  .plans { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); align-items: stretch; }
+  .plan { background: #fff; border: 1px solid var(--ln); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; position: relative; }
+  .plan.feat { border: 2px solid var(--g); box-shadow: 0 10px 30px rgba(15,81,50,.15); }
+  .tag { position: absolute; top: -12px; left: 20px; background: var(--g); color: #fff; font-size: .78rem; padding: 3px 10px; border-radius: 99px; }
+  .plan h3 { margin: 0 0 4px; }
+  .price { font-size: 1.75rem; white-space: nowrap; font-weight: 800; color: var(--g); margin: 6px 0; }
+  .price small { font-size: .9rem; color: var(--mu); font-weight: 500; }
+  .plan p { color: var(--mu); font-size: .92rem; margin: 0 0 12px; }
+  .plan ul { padding-left: 18px; margin: 0 0 18px; font-size: .93rem; flex: 1; }
+  .plan li { margin-bottom: 6px; }
+  .plan .btn { width: 100%; margin-top: 6px; }
+  .note { text-align: center; color: var(--mu); margin-top: 22px; font-size: .95rem; }
+  .steps { counter-reset: s; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .steps div { background: #fff; border: 1px solid var(--ln); border-radius: 14px; padding: 20px; }
+  .steps div::before { counter-increment: s; content: counter(s); display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--g); color: #fff; font-weight: 700; margin-bottom: 8px; }
+  details { background: #fff; border: 1px solid var(--ln); border-radius: 12px; padding: 14px 18px; margin-bottom: 10px; }
+  summary { font-weight: 600; cursor: pointer; }
+  details p { color: var(--mu); margin: 10px 0 0; }
+  .final { background: var(--g); color: #fff; text-align: center; }
+  .final .btn.pri { background: var(--lt); border-color: var(--lt); color: #0b3d26; }
+  footer { padding: 28px 0; color: var(--mu); font-size: .88rem; border-top: 1px solid var(--ln); }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+  @media (max-width: 760px) { .money { grid-template-columns: 1fr; } header .btn.sec { display: none; } section { padding: 48px 0; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">
+      <svg width="32" height="32" viewBox="0 0 120 120" aria-hidden="true"><path d="M60 6 16 22v30c0 30 19 53 44 62 25-9 44-32 44-62V22z" fill="#0f5132"/><g fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"><rect x="30" y="44" width="36" height="26" rx="13"/><rect x="54" y="52" width="36" height="26" rx="13" stroke="#7fd6a0"/></g></svg>
+      Conexão Segura
+    </a>
+    <div style="display:flex;gap:8px">
+      <a class="btn sec sm" href="../#/">Entrar</a>
+      <a class="btn pri sm" href="#planos">Ver planos</a>
+    </div>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap">
+    <h1>Gestão de SST no celular, do DDS de campo à redução do FAP.</h1>
+    <p class="lead">O Conexão Segura organiza a rotina do técnico de segurança e mostra quanto cada afastamento custa para a empresa, com prazo e dossiê para contestar o que é indevido.</p>
+    <div class="ctas">
+      <a class="btn pri" href="../#/" data-trial>Testar 7 dias grátis</a>
+      <a class="btn sec" href="#planos">Ver planos e preços</a>
+    </div>
+    <small>Sem cartão de crédito. Funciona offline no campo e sincroniza quando o sinal volta.</small>
+    <div class="chips">
+      <span class="chip">EPI com assinatura e foto</span><span class="chip">Projeção do FAP</span><span class="chip">Contestação de NTEP</span><span class="chip">Investigação de acidentes</span><span class="chip">Taxas NBR 14280</span><span class="chip">Modo offline</span>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>Se a sua rotina de SST é assim, a empresa está perdendo dinheiro</h2>
+    <p class="sub">Planilha, papel e WhatsApp não mostram o custo dos acidentes nem avisam do prazo de contestação.</p>
+    <div class="pain">
+      <div>Fichas de EPI em papel, sem assinatura ou com CA vencido na hora da fiscalização.</div>
+      <div>Afastamento acidentário aplicado pelo NTEP e ninguém percebeu o prazo de 15 dias para contestar.</div>
+      <div>O FAP sobe de um ano para o outro e ninguém sabe explicar por quê.</div>
+      <div>DDS, inspeções e ocorrências espalhados em cadernos e grupos de mensagem.</div>
+      <div>Treinamentos e ASOs vencendo sem aviso.</div>
+      <div>Investigação de acidente feita às pressas, sem método e sem plano de ação.</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Tudo o que o técnico de segurança precisa, em um só lugar</h2>
+    <p class="sub">Feito para quem está no campo: abre no celular, funciona sem internet e gera os documentos em PDF.</p>
+    <div class="grid">
+      <div class="card"><div class="ico">🦺</div><h3>EPI com assinatura e foto</h3><p>Uma assinatura e uma foto para todos os itens entregues no dia. Bloqueia CA vencido e gera a ficha NR-6 em PDF.</p></div>
+      <div class="card"><div class="ico">📋</div><h3>DDS, efetivo e inspeções</h3><p>Temas prontos de DDS, lista de presença, checklists de inspeção e APR e permissão de trabalho.</p></div>
+      <div class="card"><div class="ico">⚠️</div><h3>Ocorrências e pirâmide</h3><p>Desvios, incidentes e acidentes separados em 5 níveis, com plano de ação e responsáveis.</p></div>
+      <div class="card"><div class="ico">🐟</div><h3>Investigação de acidentes</h3><p>Espinha de peixe (6M), 5 porquês, matriz de risco, testemunhas e relatório em PDF.</p></div>
+      <div class="card"><div class="ico">📈</div><h3>Taxas de frequência e gravidade</h3><p>Cálculo pela NBR 14280 com horas trabalhadas reais ou estimadas, mês a mês.</p></div>
+      <div class="card"><div class="ico">🧯</div><h3>Extintores, CIPA, ASO e treinamentos</h3><p>Vencimentos no painel de pendências, antes de virar autuação.</p></div>
+      <div class="card"><div class="ico">💰</div><h3>Projeção do FAP</h3><p>Veja quanto o FAP vai custar nos próximos anos e o impacto de cada afastamento na folha.</p></div>
+      <div class="card"><div class="ico">⚖️</div><h3>Afastados e contestação de NTEP</h3><p>Linha do tempo de cada caso, prazos do art. 337 do Decreto 3.048, checklist de chances e dossiê para o jurídico.</p></div>
+      <div class="card"><div class="ico">📶</div><h3>Funciona offline</h3><p>Registre no campo sem sinal. Os dados sobem sozinhos quando a internet volta.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap money">
+    <div>
+      <h2>O sistema que se paga com um afastamento contestado</h2>
+      <p class="sub">O FAP multiplica a alíquota do RAT (1%, 2% ou 3% da folha) por um fator entre 0,5 e 2,0. Cada benefício acidentário pesa no cálculo por dois anos seguidos.</p>
+      <ul>
+        <li>Saiba quais afastamentos mais pesam no seu FAP.</li>
+        <li>Receba o alerta do prazo de contestação antes de ele vencer.</li>
+        <li>Leve ao jurídico um dossiê pronto, com a linha do tempo e as provas.</li>
+      </ul>
+    </div>
+    <div class="box">
+      Exemplo: folha de R$ 3 milhões por ano e RAT de 3%.
+      <b>FAP 1,50 → 0,90</b>
+      é uma diferença de <strong>R$ 54 mil por ano</strong> na contribuição. O plano Profissional custa R$ 2.278,80 por ano.
+      <p style="opacity:.75;font-size:.85rem;margin:12px 0 0">Exemplo ilustrativo. O resultado depende do histórico de cada empresa.</p>
+    </div>
+  </div>
+</section>
+
+<section id="planos">
+  <div class="wrap">
+    <h2>Planos</h2>
+    <p class="sub">Preço por conta, não por filial. Comece com 7 dias grátis com tudo do plano Profissional.</p>
+    <div class="plans">
+      <div class="plan">
+        <h3>Essencial</h3>
+        <div class="price">R$ 89,90<small>/mês</small></div>
+        <p>Para a empresa com uma unidade que quer sair do papel.</p>
+        <ul>
+          <li>1 empresa · 1 unidade</li><li>Até 50 colaboradores · 2 usuários</li><li>Efetivo, DDS, ocorrências e desvios</li><li>EPI com assinatura e foto, ficha NR-6</li><li>Extintores, CIPA, treinamentos e ASO</li><li>Inspeções, APR, PT e plano de ação</li><li>Pendências e relatório mensal</li><li>Funciona offline no celular</li>
+        </ul>
+        <a class="btn sec" data-plan="essencial" href="../#/">Assinar</a>
+      </div>
+      <div class="plan feat">
+        <span class="tag">Mais escolhido</span>
+        <h3>Profissional</h3>
+        <div class="price">R$ 189,90<small>/mês</small></div>
+        <p>Tudo do Essencial e a parte que reduz custo.</p>
+        <ul>
+          <li>1 empresa · até 3 unidades</li><li>Até 200 colaboradores · 5 usuários</li><li>Tudo do Essencial</li><li>Projeção do FAP para os próximos anos</li><li>Afastados e contestação de NTEP com prazos e dossiê</li><li>Investigação de acidentes (espinha de peixe, 5 porquês)</li><li>Taxas de frequência e gravidade (NBR 14280)</li><li>Rotatividade ligada ao FAP</li>
+        </ul>
+        <a class="btn pri" data-plan="profissional" href="../#/">Assinar</a>
+      </div>
+      <div class="plan">
+        <h3>Empresarial</h3>
+        <div class="price">R$ 349,90<small>/mês</small></div>
+        <p>Para empresas com várias filiais.</p>
+        <ul>
+          <li>1 empresa · até 10 unidades</li><li>Até 500 colaboradores</li><li>Usuários ilimitados</li><li>Tudo do Profissional</li><li>R$ 20 por unidade extra</li><li>Visão consolidada de todas as filiais</li>
+        </ul>
+        <a class="btn sec" data-plan="empresarial" href="../#/">Assinar</a>
+      </div>
+      <div class="plan">
+        <h3>Consultoria</h3>
+        <div class="price">R$ 349,90<small>/mês</small></div>
+        <p>Para o técnico ou consultor que atende várias empresas.</p>
+        <ul>
+          <li>Até 10 empresas clientes</li><li>Usuários ilimitados</li><li>Tudo do Profissional</li><li>R$ 25 por empresa extra</li><li>Troca de empresa em um clique</li>
+        </ul>
+        <a class="btn sec" data-plan="consultoria" href="../#/">Assinar</a>
+      </div>
+    </div>
+    <p class="note">Pix, boleto ou cartão. Cancele quando quiser, sem multa. Na primeira contratação, você tem 7 dias para desistir com reembolso integral.</p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>Como começar</h2>
+    <div class="steps">
+      <div><h3>Crie sua conta</h3><p>Em 1 minuto, com e-mail e senha. São 7 dias grátis com tudo liberado.</p></div>
+      <div><h3>Cadastre a empresa</h3><p>Unidades, colaboradores e EPIs. Dá para importar a lista de colaboradores.</p></div>
+      <div><h3>Use no campo</h3><p>Instale no celular pela tela inicial e registre mesmo sem internet.</p></div>
+      <div><h3>Assine quando gostar</h3><p>Use o mesmo e-mail da conta no pagamento. Seus dados continuam todos lá.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Perguntas frequentes</h2>
+    <details><summary>Preciso instalar alguma coisa?</summary><p>Não. Funciona no navegador do celular e do computador. No celular, use "Adicionar à tela inicial" para abrir como aplicativo.</p></details>
+    <details><summary>Funciona mesmo sem internet?</summary><p>Sim. Os registros feitos sem sinal ficam guardados no aparelho e são enviados automaticamente quando a conexão volta.</p></details>
+    <details><summary>O que acontece se eu não assinar depois do teste?</summary><p>Nada é apagado. O sistema fica em modo consulta, e você volta a registrar assim que assinar.</p></details>
+    <details><summary>Os dados de saúde dos colaboradores ficam seguros?</summary><p>Sim. A comunicação é criptografada, cada empresa só acessa os próprios dados e o tratamento segue a LGPD. Veja a <a href="../#/privacidade">Política de privacidade</a>.</p></details>
+    <details><summary>A projeção do FAP é o valor oficial?</summary><p>Não. É uma estimativa feita com as regras da Resolução CNPS nº 1.347/2021 e os seus dados, para você agir antes. O valor oficial é divulgado pela Previdência todo ano.</p></details>
+    <details><summary>Atendo várias empresas. Qual plano escolho?</summary><p>O plano Consultoria: até 10 empresas clientes numa só conta, com troca rápida entre elas.</p></details>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <h2>Teste agora, sem cartão</h2>
+    <p style="opacity:.9;margin:0 0 22px">7 dias com tudo liberado. Se não fizer sentido para você, é só não assinar.</p>
+    <a class="btn pri" href="../#/" data-trial>Criar conta grátis</a>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© <span id="ano"></span> Conexão Segura</span>
+    <span><a href="../#/termos">Termos de uso</a> · <a href="../#/privacidade">Política de privacidade</a></span>
+  </div>
+</footer>
+
+<script>
+  // Links de checkout da Kiwify. Enquanto estiverem vazios, o botão leva ao teste grátis.
+  var CHECKOUT = { essencial: '', profissional: '', empresarial: '', consultoria: '' }
+  document.querySelectorAll('[data-plan]').forEach(function (a) {
+    var url = CHECKOUT[a.getAttribute('data-plan')]
+    if (url) { a.href = url; a.target = '_blank'; a.rel = 'noopener' }
+    else a.textContent = 'Testar 7 dias grátis'
+  })
+  document.getElementById('ano').textContent = new Date().getFullYear()
+</script>
+</body>
+</html>

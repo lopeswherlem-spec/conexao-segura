@@ -1,5 +1,5 @@
 // Service worker: guarda o aplicativo no aparelho para abrir sem internet.
-const CACHE = 'conexao-segura-v1'
+const CACHE = 'conexao-segura-v2'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './favicon.svg', './manifest.webmanifest'])).then(() => self.skipWaiting()))
@@ -16,6 +16,9 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return
   const url = new URL(req.url)
   if (url.origin !== self.location.origin) return // Supabase e outros: o app trata o offline
+  // Só o app fica guardado; outras páginas do site (ex.: /vendas/) seguem normais
+  const scope = new URL(self.registration.scope).pathname
+  if (url.pathname !== scope && url.pathname !== scope + 'index.html' && !url.pathname.startsWith(scope + 'assets/') && !url.pathname.endsWith('.svg') && !url.pathname.endsWith('.webmanifest')) return
   if (req.mode === 'navigate') {
     // página: tenta a rede, cai para a cópia guardada
     e.respondWith(
