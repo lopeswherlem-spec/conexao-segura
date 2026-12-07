@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /vendas/
+Disallow: /assets/
+Sitemap: https://conexao-segura-sst.pages.dev/sitemap.xml
