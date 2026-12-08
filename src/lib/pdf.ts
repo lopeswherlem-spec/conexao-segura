@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
-import type { ActionItem, Investigation, Occurrence, Apr, Permit, Benefit, Company, DDS, Employee, EpiDelivery, EpiItem, EpiReceipt, Unit } from './types'
+import type { ActionItem, Inspection, Investigation, Occurrence, Apr, Permit, Benefit, Company, DDS, Employee, EpiDelivery, EpiItem, EpiReceipt, Unit } from './types'
 import { CONTEST_STATUS_LABEL, ESPECIE_LABEL, ESPECIE_SHORT, TIMELINE_LABEL } from './fap'
 import { PERMIT_CHECKS, PERMIT_LABEL } from './permits'
 import { fmtDate, MONTHS } from './util'
@@ -473,4 +473,71 @@ export function investigacaoPdf(company: Company, inv: Investigation, occ: Occur
   doc.text(`Aprovação${inv.approvedBy ? ': ' + inv.approvedBy : ''}`, 120, y + 5)
   footer(doc)
   doc.save(`investigacao-${occ.date}.pdf`)
+}
+
+/** Relatório de uma inspeção, com as fotos das não conformidades */
+export function inspecaoPdf(company: Company, i: Inspection, unit?: Unit) {
+  const doc = new jsPDF()
+  header(doc, `Inspeção – ${i.title}`, company, `${unit?.name ?? ''} · ${fmtDate(i.date)}`)
+  const items = Object.keys(i.answers)
+  const nc = items.filter((it) => i.answers[it] === 'nc')
+  const avaliados = items.filter((it) => i.answers[it] !== 'na').length
+  const pct = avaliados ? Math.round(((avaliados - nc.length) / avaliados) * 100) : 100
+  autoTable(doc, {
+    startY: 28,
+    theme: 'plain',
+    styles: { fontSize: 10, cellPadding: 1 },
+    columnStyles: { 0: { fontStyle: 'bold', cellWidth: 45 } },
+    body: [
+      ['O que foi inspecionado', i.target || '—'],
+      ['Inspetor', i.inspector || '—'],
+      ['Resultado', `${pct}% conforme · ${nc.length} não conformidade(s)`],
+      ...(i.notes ? [['Observações', i.notes]] : []),
+    ],
+  })
+  const LBL = { c: 'Conforme', nc: 'Não conforme', na: 'N/A' } as const
+  autoTable(doc, {
+    // @ts-expect-error plugin
+    startY: doc.lastAutoTable.finalY + 4,
+    head: [['Item', 'Situação', 'Descrição']],
+    body: items.map((it) => [it, LBL[i.answers[it]], i.answers[it] === 'nc' ? i.ncNotes[it] ?? '' : '']),
+    headStyles: { fillColor: GREEN },
+    styles: { fontSize: 9 },
+    didParseCell: (h) => {
+      if (h.section === 'body' && h.column.index === 1 && h.cell.raw === 'Não conforme') h.cell.styles.textColor = [180, 30, 30]
+    },
+  })
+  const fotos = nc.filter((it) => i.ncPhotos?.[it])
+  if (fotos.length) {
+    doc.addPage()
+    doc.setFontSize(13)
+    doc.text('Registro fotográfico das não conformidades', 14, 18)
+    let x = 14
+    let y = 26
+    const W = 88
+    const H = 66
+    for (const it of fotos) {
+      if (y + H + 16 > 282) {
+        doc.addPage()
+        y = 18
+      }
+      try {
+        const p = doc.getImageProperties(i.ncPhotos![it])
+        const k = Math.min(W / p.width, H / p.height)
+        doc.addImage(i.ncPhotos![it], 'JPEG', x, y, p.width * k, p.height * k)
+      } catch {
+        /* foto inválida: segue sem ela */
+      }
+      doc.setFontSize(8)
+      const cap = doc.splitTextToSize(`${it}${i.ncNotes[it] ? ': ' + i.ncNotes[it] : ''}`, W)
+      doc.text(cap.slice(0, 3), x, y + H + 4)
+      if (x === 14) x = 108
+      else {
+        x = 14
+        y += H + 16
+      }
+    }
+  }
+  footer(doc)
+  doc.save(`inspecao-${i.date}.pdf`)
 }

@@ -83,17 +83,17 @@ export function shrinkImage(file: File, max = 640, quality = 0.7): Promise<strin
 }
 
 /** Foto pela câmera do celular (ou arquivo no computador) */
-export function PhotoCapture({ value, onChange, label = 'Tirar foto' }: { value?: string; onChange: (dataUrl: string) => void; label?: string }) {
+export function PhotoCapture({ value, onChange, label = 'Tirar foto', facing = 'user', onRemove }: { value?: string; onChange: (dataUrl: string) => void; label?: string; facing?: 'user' | 'environment'; onRemove?: () => void }) {
   const [busy, setBusy] = useState(false)
   return (
     <div className="photocap">
-      {value ? <img src={value} alt="Foto da entrega" /> : <div className="photo-empty">Sem foto</div>}
+      {value ? <img src={value} alt="Foto" /> : <div className="photo-empty">Sem foto</div>}
       <label className="btn ghost">
         {busy ? 'Processando…' : value ? 'Trocar foto' : label}
         <input
           type="file"
           accept="image/*"
-          capture="user"
+          capture={facing}
           hidden
           onChange={async (e) => {
             const f = e.target.files?.[0]
@@ -108,6 +108,7 @@ export function PhotoCapture({ value, onChange, label = 'Tirar foto' }: { value?
           }}
         />
       </label>
+      {value && onRemove && <button type="button" className="btn link small" onClick={onRemove}>Remover</button>}
     </div>
   )
 }

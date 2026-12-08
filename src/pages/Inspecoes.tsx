@@ -5,6 +5,8 @@ import { conformity, INSPECTION_TEMPLATES } from '../lib/people'
 import type { ActionItem, Answer, Inspection } from '../lib/types'
 import { addDays, fmtDate, today } from '../lib/util'
 import { Badge, Card, Empty, ExportButtons, Field, Modal, Page, Stat, useToast } from '../components/ui'
+import { PhotoCapture } from '../components/capture'
+import { inspecaoPdf } from '../lib/pdf'
 
 export default function Inspecoes() {
   const { company, units, unitId } = useApp()
@@ -71,7 +73,7 @@ export default function Inspecoes() {
 }
 
 function InspectionForm({ insp, onClose, onSaved }: { insp: Inspection; onClose: () => void; onSaved: (n: number) => void }) {
-  const { units } = useApp()
+  const { units, company } = useApp()
   const [i, setI] = useState(insp)
   const [createActions, setCreateActions] = useState(true)
   const actions = useCollection('actions').items
@@ -99,6 +101,7 @@ function InspectionForm({ insp, onClose, onSaved }: { insp: Inspection; onClose:
           why: 'Não conformidade em inspeção',
           due: addDays(i.date, 15),
           status: 'aberta',
+          photo: i.ncPhotos?.[x.it],
         }))
       if (news.length) await store.saveMany('actions', news)
       n = news.length
@@ -125,7 +128,20 @@ function InspectionForm({ insp, onClose, onSaved }: { insp: Inspection; onClose:
             <tr key={it}>
               <td>
                 {it}
-                {i.answers[it] === 'nc' && <input className="nc-note" placeholder="Descreva a não conformidade" value={i.ncNotes[it] ?? ''} onChange={(e) => setI({ ...i, ncNotes: { ...i.ncNotes, [it]: e.target.value } })} />}
+                {i.answers[it] === 'nc' && (
+                  <>
+                    <input className="nc-note" placeholder="Descreva a não conformidade" value={i.ncNotes[it] ?? ''} onChange={(e) => setI({ ...i, ncNotes: { ...i.ncNotes, [it]: e.target.value } })} />
+                    <div className="nc-photo">
+                      <PhotoCapture
+                        facing="environment"
+                        label="📷 Foto da não conformidade"
+                        value={i.ncPhotos?.[it]}
+                        onChange={(url) => setI({ ...i, ncPhotos: { ...i.ncPhotos, [it]: url } })}
+                        onRemove={() => { const ph = { ...i.ncPhotos }; delete ph[it]; setI({ ...i, ncPhotos: ph }) }}
+                      />
+                    </div>
+                  </>
+                )}
               </td>
               <td>
                 <div className="seg">
@@ -144,6 +160,7 @@ function InspectionForm({ insp, onClose, onSaved }: { insp: Inspection; onClose:
         <Badge tone={c.pct >= 90 ? 'good' : c.pct >= 75 ? 'warn' : 'bad'}>{c.pct}% conforme · {c.nc} NC</Badge>
         <span className="spacer" />
         {c.nc > 0 && <label className="check"><input type="checkbox" checked={createActions} onChange={(e) => setCreateActions(e.target.checked)} /> Criar ações no plano</label>}
+        <button className="btn ghost" onClick={() => company && inspecaoPdf(company, i, units.find((u) => u.id === i.unitId))}>PDF</button>
         <button className="btn primary" onClick={save}>Salvar inspeção</button>
       </div>
     </Modal>

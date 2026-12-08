@@ -361,3 +361,8 @@ a.btn { text-decoration: none; display: inline-block; }
 .check-line { display: flex; gap: 8px; align-items: flex-start; font-size: .88rem; text-align: left; }
 .check-line input { margin-top: 3px; }
 .checkout-form .note { margin-bottom: 10px; }
+.nc-photo { margin-top: 6px; }
+.nc-photo .photocap img, .nc-photo .photo-empty { width: 96px; height: 72px; }
+.photo-pair { display: flex; flex-wrap: wrap; gap: 16px; }
+.photo-pair > div { display: flex; flex-direction: column; gap: 4px; }
+.photo-view { width: 160px; max-height: 160px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line, #ddd); }

@@ -339,6 +339,8 @@ export interface Inspection extends Base {
   inspector?: string
   answers: Record<string, Answer>
   ncNotes: Record<string, string>
+  /** fotos das não conformidades, por item (JPEG reduzido) */
+  ncPhotos?: Record<string, string>
   notes?: string
 }
 
@@ -358,6 +360,10 @@ export interface ActionItem extends Base {
   status: ActionStatus
   doneAt?: string
   evidence?: string
+  /** foto do problema (ex.: não conformidade da inspeção) */
+  photo?: string
+  /** foto da correção */
+  evidencePhoto?: string
 }
 
 // ---------------------------------------------------------------- APR e Permissões de Trabalho

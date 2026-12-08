@@ -5,6 +5,7 @@ import { ACTION_ORIGIN, ACTION_STATUS, isLate } from '../lib/people'
 import type { ActionItem, ActionStatus } from '../lib/types'
 import { addDays, fmtDate, fmtMoney, today } from '../lib/util'
 import { Badge, Card, Empty, ExportButtons, Field, Modal, Page, Stat } from '../components/ui'
+import { PhotoCapture } from '../components/capture'
 
 const TONE: Record<ActionStatus, 'info' | 'warn' | 'good' | 'neutral'> = { aberta: 'info', andamento: 'warn', concluida: 'good', cancelada: 'neutral' }
 
@@ -105,7 +106,19 @@ export function ActionForm({ a: initial, onClose }: { a: ActionItem; onClose: ()
           </select>
         </Field>
         {a.status === 'concluida' && <Field label="Concluída em"><input type="date" value={a.doneAt ?? today()} onChange={(e) => setA({ ...a, doneAt: e.target.value })} /></Field>}
-        <Field label="Evidência" full><input value={a.evidence ?? ''} onChange={(e) => setA({ ...a, evidence: e.target.value })} placeholder="Ex.: foto da sinalização instalada" /></Field>
+        <Field label="Evidência" full><input value={a.evidence ?? ''} onChange={(e) => setA({ ...a, evidence: e.target.value })} placeholder="Ex.: sinalização instalada no local" /></Field>
+        <div className="full photo-pair">
+          {a.photo && (
+            <div>
+              <span className="muted small">Antes (não conformidade)</span>
+              <img className="photo-view" src={a.photo} alt="Foto da não conformidade" />
+            </div>
+          )}
+          <div>
+            <span className="muted small">{a.photo ? 'Depois (correção)' : 'Foto da evidência'}</span>
+            <PhotoCapture facing="environment" label="📷 Foto da correção" value={a.evidencePhoto} onChange={(url) => setA({ ...a, evidencePhoto: url })} onRemove={() => setA({ ...a, evidencePhoto: undefined })} />
+          </div>
+        </div>
         {a.originLabel && <p className="muted small full">Origem: {a.originLabel}{a.cost ? ` · ${fmtMoney(a.cost)}` : ''}</p>}
       </div>
       <div className="modal-foot">
