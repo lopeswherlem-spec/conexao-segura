@@ -38,7 +38,9 @@ export interface User {
 export interface DataStore {
   currentUser(): Promise<User | null>
   signIn(email: string, password: string): Promise<void>
-  signUp(email: string, password: string, terms?: { version: string; acceptedAt: string }): Promise<void>
+  /** devolve true quando o usuário precisa confirmar o e-mail antes de entrar */
+  signUp(email: string, password: string, terms?: { version: string; acceptedAt: string }): Promise<boolean>
+  resendConfirmation?(email: string): Promise<void>
   signOut(): Promise<void>
   listCompanies(): Promise<Company[]>
   saveCompany(c: Company): Promise<Company>
@@ -142,7 +144,8 @@ class LocalStore implements DataStore {
     emit()
   }
   async signUp(email: string) {
-    return this.signIn(email)
+    await this.signIn(email)
+    return false
   }
   async signOut() {
     storage.remove(LS + 'user')
@@ -358,11 +361,16 @@ class SupabaseStore implements DataStore {
     if (error) throw error
   }
   async signUp(email: string, password: string, terms?: { version: string; acceptedAt: string }) {
-    const { error } = await this.sb.auth.signUp({
+    const { data, error } = await this.sb.auth.signUp({
       email,
       password,
       options: { data: terms ? { terms } : undefined, emailRedirectTo: location.origin + location.pathname },
     })
+    if (error) throw error
+    return !data.session
+  }
+  async resendConfirmation(email: string) {
+    const { error } = await this.sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: location.origin + location.pathname } })
     if (error) throw error
   }
   async signOut() {

@@ -1,7 +1,8 @@
 import { Logo } from '../components/Logo'
 import { Link } from 'react-router-dom'
 import { TERMS_VERSION } from '../lib/legal'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { authErrorPt } from '../lib/authErrors'
 import { isDemo, store } from '../lib/store'
 
 export default function Login() {
@@ -12,6 +13,29 @@ export default function Login() {
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
   const [accepted, setAccepted] = useState(false)
+  const [sentTo, setSentTo] = useState('')
+  const [cooldown, setCooldown] = useState(0)
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000)
+    return () => clearTimeout(t)
+  }, [cooldown])
+
+  const resend = async () => {
+    setErr('')
+    setInfo('')
+    setBusy(true)
+    try {
+      await store.resendConfirmation?.(sentTo)
+      setInfo('Enviamos o e-mail de novo. Confira também a caixa de spam e promoções.')
+      setCooldown(60)
+    } catch (e) {
+      setErr(authErrorPt(e))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -22,15 +46,42 @@ export default function Login() {
       if (mode === 'in') await store.signIn(email, password)
       else {
         if (!accepted) throw new Error('Para criar a conta, aceite os Termos de uso e a Política de privacidade.')
-        await store.signUp(email, password, { version: TERMS_VERSION, acceptedAt: new Date().toISOString() })
-        if (!isDemo) setInfo('Conta criada. Confirme o e-mail e depois entre.')
+        const needsConfirm = await store.signUp(email.trim(), password, { version: TERMS_VERSION, acceptedAt: new Date().toISOString() })
+        if (needsConfirm) {
+          setSentTo(email.trim())
+          setCooldown(60)
+        }
       }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Não foi possível entrar.')
+      setErr(authErrorPt(e))
     } finally {
       setBusy(false)
     }
   }
+
+  if (sentTo)
+    return (
+      <div className="login">
+        <div className="login-card">
+          <div className="login-brand">
+            <Logo size={48} />
+            <h1>Conta criada!</h1>
+            <p className="muted">Falta só confirmar o seu e-mail.</p>
+          </div>
+          <div className="note">
+            Enviamos um link de confirmação para <b>{sentTo}</b>. Abra o e-mail, toque no link e depois entre com o seu e-mail e senha. Se não aparecer em alguns minutos, olhe o spam e a aba Promoções.
+          </div>
+          {err && <div className="error">{err}</div>}
+          {info && <div className="note">{info}</div>}
+          <button type="button" className="btn primary full" onClick={() => { setSentTo(''); setMode('in'); setErr(''); setInfo('') }}>
+            Já confirmei, quero entrar
+          </button>
+          <button type="button" className="btn link" disabled={busy || cooldown > 0} onClick={resend}>
+            {cooldown > 0 ? `Reenviar e-mail em ${cooldown}s` : 'Reenviar e-mail de confirmação'}
+          </button>
+        </div>
+      </div>
+    )
 
   return (
     <div className="login">
@@ -58,7 +109,7 @@ export default function Login() {
         )}
         {err && <div className="error">{err}</div>}
         {info && <div className="note">{info}</div>}
-        <button className="btn primary full" disabled={busy}>{mode === 'in' ? 'Entrar' : 'Criar conta'}</button>
+        <button className="btn primary full" disabled={busy}>{busy ? 'Aguarde...' : mode === 'in' ? 'Entrar' : 'Criar conta'}</button>
         {!isDemo && (
           <button type="button" className="btn link" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
             {mode === 'in' ? 'Criar conta e testar 7 dias grátis' : 'Já tenho conta'}
