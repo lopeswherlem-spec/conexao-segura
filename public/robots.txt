@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /vendas/
+Disallow: /assets/
+Sitemap: https://conexaoseguraes.com.br/sitemap.xml
