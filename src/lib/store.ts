@@ -85,6 +85,7 @@ export interface Account {
   extraCompanies: number
   notes?: string
   createdAt?: string
+  lastSignIn?: string
   companies: number
   units: number
   employees: number
@@ -481,7 +482,7 @@ class SupabaseStore implements DataStore {
     return (data ?? []).map((r: Record<string, never>) => ({
       userId: r.user_id, email: r.email, plan: r.plan, status: r.status, trialEnds: r.trial_ends, paidUntil: r.paid_until ?? undefined,
       extraUnits: r.extra_units, extraCompanies: r.extra_companies, notes: r.notes ?? undefined, createdAt: r.created_at,
-      companies: r.companies, units: r.units, employees: r.employees, ok: r.ok,
+      companies: r.companies, units: r.units, employees: r.employees, ok: r.ok, lastSignIn: r.last_sign_in ?? undefined,
     }))
   }
   async adminSetSubscription(a: Account) {

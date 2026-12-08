@@ -5,6 +5,7 @@ import { access, fmtPrice, planById, PLANS, type PlanId } from '../lib/billing'
 import { addDays, fmtDate, today } from '../lib/util'
 import { Badge, Card, Empty, ExportButtons, Field, Modal, Page, Stat, useToast } from '../components/ui'
 
+const fmtWhen = (s?: string) => (s ? new Date(s).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nunca')
 const STATUS_LABEL = { trial: 'Teste', ativa: 'Ativa', cancelada: 'Cancelada' }
 
 export default function Dono() {
@@ -41,7 +42,7 @@ export default function Dono() {
     <Page
       title="Painel do dono"
       subtitle="Seus clientes, planos, testes e pagamentos. Só você vê esta tela."
-      actions={<ExportButtons name="clientes" rows={() => list.map((a) => ({ Email: a.email, Plano: planById(a.plan).name, Status: STATUS_LABEL[a.status], TesteAte: fmtDate(a.trialEnds), PagoAte: fmtDate(a.paidUntil), Empresas: a.companies, Unidades: a.units, Colaboradores: a.employees, Obs: a.notes }))} />}
+      actions={<ExportButtons name="clientes" rows={() => list.map((a) => ({ Email: a.email, Plano: planById(a.plan).name, Status: STATUS_LABEL[a.status], TesteAte: fmtDate(a.trialEnds), PagoAte: fmtDate(a.paidUntil), Empresas: a.companies, Unidades: a.units, Colaboradores: a.employees, Cadastro: fmtDate(a.createdAt), UltimoAcesso: fmtWhen(a.lastSignIn), Obs: a.notes }))} />}
     >
       <div className="stats">
         <Stat label="Receita mensal (MRR)" value={fmtPrice(mrr)} hint={`${paying.length} clientes pagantes`} tone="good" />
@@ -68,7 +69,7 @@ export default function Dono() {
           <tbody>
             {shown.map(({ a, acc }) => (
               <tr key={a.userId}>
-                <td>{a.email}{a.notes && <><br /><span className="muted small">{a.notes}</span></>}</td>
+                <td>{a.email}<br /><span className="muted small">Cadastro {fmtDate(a.createdAt)} · Último acesso {fmtWhen(a.lastSignIn)}</span>{a.notes && <><br /><span className="muted small">{a.notes}</span></>}</td>
                 <td>{planById(a.plan).name}</td>
                 <td>
                   <Badge tone={acc.mode === 'bloqueada' ? 'bad' : acc.mode === 'ativa' ? 'good' : 'warn'}>{STATUS_LABEL[a.status]}</Badge>

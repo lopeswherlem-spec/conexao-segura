@@ -220,8 +220,9 @@ begin
 end $$;
 
 -- Painel do dono do sistema
+drop function if exists public.admin_accounts();
 create or replace function public.admin_accounts()
-returns table (user_id uuid, email text, plan text, status text, trial_ends date, paid_until date, extra_units int, extra_companies int, notes text, created_at timestamptz, companies int, units int, employees int, ok boolean)
+returns table (user_id uuid, email text, plan text, status text, trial_ends date, paid_until date, extra_units int, extra_companies int, notes text, created_at timestamptz, companies int, units int, employees int, ok boolean, last_sign_in timestamptz)
 language plpgsql security definer stable set search_path = public as $$
 begin
   if not public.is_platform_admin() then raise exception 'acesso negado'; end if;
@@ -230,7 +231,8 @@ begin
          (select count(*)::int from companies c where c.created_by = s.user_id),
          (select count(*)::int from records r join companies c on c.id = r.company_id where c.created_by = s.user_id and r.collection = 'units'),
          (select count(*)::int from records r join companies c on c.id = r.company_id where c.created_by = s.user_id and r.collection = 'employees' and coalesce(r.data->>'status', '') <> 'desligado'),
-         public.sub_ok(s.user_id)
+         public.sub_ok(s.user_id),
+         u.last_sign_in_at
   from subscriptions s join auth.users u on u.id = s.user_id
   order by s.created_at desc;
 end $$;
