@@ -143,7 +143,7 @@ export function Privacidade() {
       <p>Somente com prestadores necessários ao funcionamento do serviço (suboperadores), que seguem obrigações de segurança e confidencialidade:</p>
       <ul>
         <li><strong>Supabase</strong>: banco de dados e autenticação. Os servidores ficam nos Estados Unidos.</li>
-        <li><strong>Cloudflare</strong>: hospedagem e entrega do aplicativo.</li>
+        <li><strong>Cloudflare</strong>: hospedagem e entrega do aplicativo, e estatísticas de visitas sem cookies e sem identificar o visitante (Cloudflare Web Analytics).</li>
         <li><strong>Kiwify</strong> (e, se usado, <strong>Asaas</strong>): processamento de pagamentos e assinaturas.</li>
       </ul>
       <p>
