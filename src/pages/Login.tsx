@@ -7,7 +7,7 @@ import { isDemo, store } from '../lib/store'
 export default function Login() {
   const [email, setEmail] = useState(isDemo ? 'demo@conexaosegura.app' : '')
   const [password, setPassword] = useState(isDemo ? 'demo' : '')
-  const [mode, setMode] = useState<'in' | 'up'>('in')
+  const [mode, setMode] = useState<'in' | 'up'>(() => (location.hash.startsWith('#/cadastro') ? 'up' : 'in'))
   const [err, setErr] = useState('')
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)

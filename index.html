@@ -10,6 +10,18 @@
     <title>Conexão Segura | Gestão de SST</title>
     <meta name="description" content="Acesso ao Conexão Segura, app de gestão de Saúde e Segurança do Trabalho." />
     <meta name="robots" content="noindex" />
+    <script>
+      // Visitante sem conta que abre o endereço principal vai para a página de vendas.
+      ;(function () {
+        try {
+          if (!'%VITE_SUPABASE_URL%'.startsWith('http')) return // demonstração
+          var h = location.hash
+          if (location.search.indexOf('app') >= 0 || (h && h !== '#' && h !== '#/')) return
+          var logged = Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k) })
+          if (!logged) location.replace('vendas/')
+        } catch (e) {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
